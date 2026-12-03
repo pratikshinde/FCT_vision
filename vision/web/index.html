@@ -27,11 +27,17 @@
   main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); }
   .pill.ok { color: var(--ok); background: var(--okbg); border-color: transparent; }
   .pill.bad { color: var(--bad); background: var(--badbg); border-color: transparent; }
   .pill.warn { color: var(--warn); background: var(--warnbg); border-color: transparent; }
+  a.nav { font-size: 13px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--accent);
+          color: var(--accent); text-decoration: none; font-weight: 500; }
+  a.nav:hover { background: var(--accent); color: #fff; }
+  .alert { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: var(--badbg);
+           color: var(--bad); font-size: 14px; display: none; }
+  .alert.show { display: block; }
   #video { width: 100%; border-radius: 8px; background: #000; display: block; min-height: 120px; }
   .step { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
   .step:first-of-type { border-top: 0; }
@@ -42,8 +48,13 @@
   button.secondary { background: transparent; color: var(--accent); }
   button:disabled { opacity: .45; cursor: not-allowed; }
   input[type=text] { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
-                     background: var(--bg); color: var(--text); width: 170px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+                     background: var(--bg); color: var(--text); width: 200px; max-width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .row-between h2 { margin: 0; }
+  .note { font-size: 13px; color: var(--muted); margin-bottom: 10px; min-height: 18px; }
+  .note.ok { color: var(--ok); }
+  .note.warn { color: var(--warn); }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 500; border-top: 0; }
@@ -62,13 +73,23 @@
   .badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
   .badge.ok { color: var(--ok); background: var(--okbg); } .badge.bad { color: var(--bad); background: var(--badbg); }
   .badge.run { color: var(--warn); background: var(--warnbg); }
+  .run-item { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .run-item:first-child { border-top: 0; }
+  .run-link { color: var(--text); text-decoration: none; }
+  .run-link:hover { color: var(--accent); text-decoration: underline; }
 </style>
 </head>
 <body>
 <header>
   <h1>FCT Vision <span class="muted" id="variant"></span></h1>
-  <div class="pills"><span class="pill" id="p-camera">Camera</span><span class="pill" id="p-board">Board</span></div>
+  <div class="pills">
+    <span class="pill" id="p-camera">Camera</span>
+    <span class="pill" id="p-board">Board</span>
+    <a class="nav" href="/history">History</a>
+  </div>
 </header>
+<div id="db-error" class="alert" role="alert"></div>
 <main>
   <section>
     <div class="card"><h2>Live view</h2><img id="video" src="/stream.mjpg" alt="Live camera view with LED boxes"></div>
@@ -80,17 +101,28 @@
     <div class="card">
       <div id="banner" class="banner"><div id="headline">Waiting for board</div><div id="subline"></div></div>
       <div class="row">
-        <input type="text" id="serial" placeholder="Board serial (optional)" maxlength="40">
+        <input type="text" id="serial" placeholder="Board ID (optional)" maxlength="40" autocomplete="off">
         <button id="reset" class="secondary">Reset / new board</button>
       </div>
+      <div id="serial-note" class="note"></div>
       <div id="steps"></div>
     </div>
-    <div class="card" style="margin-top:16px"><h2>Saved runs</h2><div id="runs" class="muted">None yet.</div></div>
+    <div class="card" style="margin-top:16px">
+      <div class="row-between">
+        <h2>Saved runs</h2>
+        <a class="nav" href="/history">Full history</a>
+      </div>
+      <div id="runs" class="muted">None yet.</div>
+    </div>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const nice = (id) => id.replaceAll('_', ' ');
+let lastServerSerial = '';
+let lastFinishedFile = null;
+let attachNotice = '';
+let attachNoticeUntil = 0;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -98,8 +130,18 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
+function fmtTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
 async function post(path, body) {
-  await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  return res.json();
 }
 function pill(id, text, kind) { const p = $(id); p.textContent = text; p.className = 'pill ' + kind; }
 
@@ -111,7 +153,8 @@ function banner(s) {
     const r = a.last_run;
     kind = r.verdict === 'PASS' ? 'ok' : r.verdict === 'FAIL' ? 'bad' : '';
     head = 'BOARD ' + r.verdict;
-    sub = r.passed + ' of ' + r.total + ' stages passed. Remove or power off the board for the next one.';
+    const prefix = r.serial ? ('Board ' + r.serial + ': ') : '';
+    sub = prefix + r.passed + ' of ' + r.total + ' stages passed. Remove or power off the board for the next one.';
   } else if (a.phase === 'testing') {
     const next = s.steps.find((x) => x.id === a.next);
     head = a.current ? 'Seeing: ' + nice(a.current) : 'Watching...';
@@ -123,13 +166,58 @@ function banner(s) {
   $('subline').textContent = sub;
 }
 
+function syncSerial(s) {
+  const input = $('serial');
+  const a = s.auto;
+  const serverSerial = a.serial || '';
+  const finishedFile = a.last_run ? (a.last_run.file || null) : null;
+
+  if (finishedFile && finishedFile !== lastFinishedFile) {
+    lastFinishedFile = finishedFile;
+    lastServerSerial = serverSerial;
+    input.value = serverSerial;
+    loadRuns();
+  } else if (serverSerial !== lastServerSerial) {
+    lastServerSerial = serverSerial;
+    if (document.activeElement !== input) input.value = serverSerial;
+  } else if (a.phase === 'testing' && !serverSerial && document.activeElement !== input && input.value) {
+    input.value = '';
+  }
+
+  const note = $('serial-note');
+  if (attachNotice && Date.now() < attachNoticeUntil) {
+    note.className = 'note ok';
+    note.textContent = attachNotice;
+  } else if (s.can_attach_serial) {
+    note.className = 'note warn';
+    note.textContent = 'Last run has no board ID — type or scan ID to attach it.';
+  } else if (serverSerial) {
+    note.className = 'note';
+    note.textContent = 'Board ID for this test: ' + serverSerial;
+  } else {
+    note.className = 'note';
+    note.textContent = '';
+  }
+}
+
 function render(s) {
   $('variant').textContent = s.variant;
   pill('p-camera', 'Camera: ' + (s.camera === 'ok' ? 'OK' : s.camera === 'blank' ? 'no picture' : 'error'),
        s.camera === 'ok' ? 'ok' : 'bad');
   pill('p-board', 'Board: ' + (s.board === 'ok' ? 'in place' : s.board === 'shifted' ? 'not in position' : '...'),
        s.board === 'ok' ? 'ok' : s.board === 'shifted' ? 'bad' : 'warn');
+
+  const dbErr = $('db-error');
+  if (s.db_error) {
+    dbErr.textContent = s.db_error + ' (live testing and JSON saving still work)';
+    dbErr.className = 'alert show';
+  } else {
+    dbErr.textContent = '';
+    dbErr.className = 'alert';
+  }
+
   banner(s);
+  syncSerial(s);
 
   const tbody = $('leds'); tbody.replaceChildren();
   for (const led of s.leds) {
@@ -168,11 +256,48 @@ async function loadRuns() {
     const runs = await (await fetch('/api/runs')).json();
     const box = $('runs'); box.replaceChildren();
     if (!runs.length) { box.textContent = 'None yet.'; return; }
-    for (const r of runs) box.append(el('div', '', (r.finished || '') + '  ' + (r.serial || 'board') + '  ' + r.verdict));
+    for (const r of runs) {
+      const row = el('div', 'run-item');
+      const label = fmtTime(r.finished) + '  ' + (r.serial || '(no ID)');
+      const left = r.id ? el('a', 'run-link', label) : el('span', '', label);
+      if (r.id) left.href = '/history?run=' + encodeURIComponent(r.id);
+      const cls = r.verdict === 'PASS' ? 'ok' : r.verdict === 'FAIL' ? 'bad' : 'run';
+      row.append(left, el('span', 'badge ' + cls, r.verdict));
+      box.append(row);
+    }
   } catch (e) { /* ignore */ }
 }
-$('serial').onchange = () => post('/api/serial', { serial: $('serial').value.trim() });
-$('reset').onclick = async () => { await post('/api/reset'); $('serial').value = ''; };
+
+let serialSubmitting = false;
+async function submitSerial() {
+  if (serialSubmitting) return;
+  serialSubmitting = true;
+  try {
+    const val = $('serial').value.trim();
+    const res = await post('/api/serial', { serial: val });
+    lastServerSerial = res.serial || '';
+    $('serial').value = lastServerSerial;
+    if (res.attached_run_id) {
+      attachNotice = 'Attached ' + (res.board_uid || val) + ' to finished run #' + res.attached_run_id;
+      attachNoticeUntil = Date.now() + 5000;
+      loadRuns();
+    }
+  } finally {
+    serialSubmitting = false;
+  }
+}
+
+$('serial').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); submitSerial(); }
+});
+$('serial').addEventListener('change', () => { submitSerial(); });
+$('reset').onclick = async () => {
+  await post('/api/reset');
+  $('serial').value = '';
+  lastServerSerial = '';
+  attachNotice = '';
+  attachNoticeUntil = 0;
+};
 tick(); loadRuns(); setInterval(loadRuns, 3000);
 </script>
 </body>

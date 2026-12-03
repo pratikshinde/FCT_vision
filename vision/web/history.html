@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCT Vision — History</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1b1f24; --muted: #66707c; --line: #dde1e6;
+    --ok: #137a3a; --okbg: #e3f4e9; --bad: #b3261e; --badbg: #fbe6e4; --warn: #8a5a00; --warnbg: #fff1d6;
+    --accent: #1f5fd6; --hover: #f0f4fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --card: #1c2025; --text: #e8ebee; --muted: #98a2ad; --line: #2c333b;
+      --ok: #5fd08a; --okbg: #17331f; --bad: #ff8a80; --badbg: #3a1c1a; --warn: #f0c060; --warnbg: #3a2d10;
+      --accent: #7aa7ff; --hover: #242b33;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  a.btn, button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px;
+                  border: 1px solid var(--accent); background: var(--accent); color: #fff;
+                  cursor: pointer; text-decoration: none; display: inline-block; }
+  a.btn.secondary, button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .alert { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: var(--badbg);
+           color: var(--bad); font-size: 14px; display: none; }
+  .alert.show { display: block; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 16px 0; }
+  input[type=search], select, textarea {
+    font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text);
+  }
+  input[type=search] { width: 220px; max-width: 100%; }
+  textarea { width: 100%; resize: vertical; background: var(--bg); font-family: inherit; }
+  main { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) {
+    .toolbar input[type=search], .toolbar select { flex: 1 1 100%; width: 100%; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card + .card { margin-top: 16px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; border-top: 0; white-space: nowrap; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: var(--hover); }
+  tr.selected { background: var(--hover); outline: 1px solid var(--accent); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px;
+           border-radius: 999px; white-space: nowrap; }
+  .badge.ok { color: var(--ok); background: var(--okbg); }
+  .badge.bad { color: var(--bad); background: var(--badbg); }
+  .badge.warn { color: var(--warn); background: var(--warnbg); }
+  .badge.neutral { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+  .fault { color: var(--bad); font-size: 13px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .meta strong { color: var(--text); }
+  .thumb { display: block; max-width: 140px; max-height: 90px; border-radius: 6px;
+           border: 1px solid var(--line); margin-top: 4px; }
+  .seen { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px;
+          color: var(--muted); word-break: break-word; }
+  .board-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit;
+               font-weight: 600; cursor: pointer; text-align: left; }
+  .board-btn:hover { text-decoration: underline; }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .msg.ok { color: var(--ok); }
+  .msg.bad { color: var(--bad); }
+  .nowrap { white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FCT Vision <span class="muted">History</span></h1>
+  <div class="actions">
+    <a class="btn secondary" href="/">Live test</a>
+    <a class="btn" id="export-link" href="/api/export.csv">Export CSV</a>
+  </div>
+</header>
+<div id="err" class="alert" role="alert"></div>
+<div class="toolbar">
+  <input type="search" id="q-board" placeholder="Search board ID..." maxlength="40" autocomplete="off">
+  <select id="q-verdict" aria-label="Filter by verdict">
+    <option value="">All verdicts</option>
+    <option value="PASS">PASS</option>
+    <option value="FAIL">FAIL</option>
+    <option value="INCOMPLETE">INCOMPLETE</option>
+  </select>
+  <button id="btn-clear" class="secondary">Clear</button>
+  <button id="btn-refresh" class="secondary">Refresh</button>
+</div>
+<main>
+  <section>
+    <div class="card">
+      <div class="card-head">
+        <h2>Test runs</h2>
+        <span class="muted" id="run-count"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Board ID</th><th>Verdict</th><th>Stages</th><th>Fault</th></tr>
+          </thead>
+          <tbody id="runs-body"></tbody>
+        </table>
+      </div>
+      <div id="runs-empty" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card" id="detail-card">
+      <div class="card-head">
+        <h2 id="detail-title">Run details</h2>
+        <span id="detail-badge"></span>
+      </div>
+      <div id="detail-meta" class="meta"></div>
+      <div id="detail-empty" class="muted">Click any run above to view all stages and evidence pictures.</div>
+      <div class="table-wrap" id="detail-table-wrap" style="display:none">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Stage</th><th>Result</th><th>Problem / Observed</th><th>Picture</th></tr>
+          </thead>
+          <tbody id="detail-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <div class="card-head">
+        <h2>Boards</h2>
+        <span class="muted" id="board-count"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Board ID</th><th>Tests</th><th>Latest</th><th>Last tested</th></tr>
+          </thead>
+          <tbody id="boards-body"></tbody>
+        </table>
+      </div>
+      <div id="boards-empty" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Register board IDs</h2>
+      <div class="muted" style="margin-bottom:8px">Enter one board ID per line to register boards before testing.</div>
+      <textarea id="reg-ids" rows="5" placeholder="WLC-001&#10;WLC-002&#10;WLC-003"></textarea>
+      <div style="margin-top:8px">
+        <button id="btn-register">Register boards</button>
+      </div>
+      <div id="reg-msg" class="msg"></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const nice = (id) => String(id || '').replaceAll('_', ' ');
+let selectedRunId = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function verdictClass(v) {
+  if (v === 'PASS') return 'ok';
+  if (v === 'FAIL') return 'bad';
+  if (v === 'INCOMPLETE') return 'warn';
+  return 'neutral';
+}
+
+function showError(msg) {
+  const box = $('err');
+  if (msg) { box.textContent = msg; box.className = 'alert show'; }
+  else { box.textContent = ''; box.className = 'alert'; }
+}
+
+function queryParams() {
+  const p = new URLSearchParams();
+  const board = $('q-board').value.trim();
+  const verdict = $('q-verdict').value;
+  if (board) p.set('board', board);
+  if (verdict) p.set('verdict', verdict);
+  return p;
+}
+
+function updateExportLink() {
+  const q = queryParams().toString();
+  $('export-link').href = '/api/export.csv' + (q ? ('?' + q) : '');
+}
+
+async function fetchJson(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+  return data;
+}
+
+function formatSeen(seen) {
+  if (seen === null || seen === undefined) return '';
+  if (Array.isArray(seen)) return seen.length ? seen.join(' -> ') : '(none)';
+  if (typeof seen === 'object') {
+    const entries = Object.entries(seen);
+    return entries.length ? entries.map(([k, v]) => k + '=' + v).join(', ') : '(all off)';
+  }
+  return String(seen);
+}
+
+async function loadRuns() {
+  updateExportLink();
+  const q = queryParams().toString();
+  try {
+    const runs = await fetchJson('/api/history' + (q ? ('?' + q) : ''));
+    showError('');
+    $('run-count').textContent = runs.length + (runs.length === 1 ? ' run' : ' runs');
+    const tbody = $('runs-body');
+    tbody.replaceChildren();
+    $('runs-empty').textContent = runs.length ? '' : 'No matching runs found.';
+    for (const r of runs) {
+      const tr = el('tr', 'clickable' + (r.id === selectedRunId ? ' selected' : ''));
+      tr.dataset.runId = String(r.id);
+      tr.onclick = () => selectRun(r.id);
+
+      tr.append(
+        el('td', 'nowrap', fmtTime(r.finished_at)),
+        el('td', r.board_uid ? 'nowrap' : 'muted nowrap', r.board_uid || '(no ID)'),
+      );
+      const tdV = el('td', 'nowrap');
+      tdV.append(el('span', 'badge ' + verdictClass(r.verdict), r.verdict));
+      tr.append(tdV);
+      tr.append(el('td', 'nowrap', r.passed + '/' + r.total));
+      tr.append(el('td', r.fault ? 'fault' : 'muted', r.fault || '—'));
+      tbody.append(tr);
+    }
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function selectRun(runId) {
+  selectedRunId = runId;
+  for (const tr of $('runs-body').querySelectorAll('tr')) {
+    tr.classList.toggle('selected', Number(tr.dataset.runId) === runId);
+  }
+  try {
+    const r = await fetchJson('/api/history/' + encodeURIComponent(runId));
+    showError('');
+    $('detail-title').textContent = 'Run #' + r.id + (r.board_uid ? (' — ' + r.board_uid) : ' — (no ID)');
+    const badgeWrap = $('detail-badge');
+    badgeWrap.replaceChildren(el('span', 'badge ' + verdictClass(r.verdict), r.verdict));
+
+    const meta = $('detail-meta');
+    meta.replaceChildren();
+    const pairs = [
+      ['Variant', r.variant || '—'],
+      ['Started', fmtTime(r.started_at)],
+      ['Finished', fmtTime(r.finished_at)],
+      ['Stages', r.passed + ' of ' + r.total + ' passed'],
+    ];
+    if (r.reason) pairs.push(['Reason', r.reason]);
+    if (r.operator) pairs.push(['Operator', r.operator]);
+    if (r.source_file) pairs.push(['File', r.source_file]);
+    for (const [label, value] of pairs) {
+      const span = el('span');
+      span.append(el('strong', '', label + ': '), document.createTextNode(value));
+      meta.append(span);
+    }
+
+    const tbody = $('detail-body');
+    tbody.replaceChildren();
+    for (const st of r.stages) {
+      const tr = el('tr');
+      tr.append(el('td', 'muted', String(st.position)), el('td', '', nice(st.stage)));
+      const tdRes = el('td', 'nowrap');
+      tdRes.append(el('span', 'badge ' + verdictClass(st.result), nice(st.result)));
+      tr.append(tdRes);
+
+      const tdInfo = el('td');
+      if (st.problem) tdInfo.append(el('div', 'fault', st.problem));
+      const seenText = formatSeen(st.seen);
+      if (seenText) tdInfo.append(el('div', 'seen', seenText));
+      if (!st.problem && !seenText) tdInfo.append(el('span', 'muted', '—'));
+      tr.append(tdInfo);
+
+      const tdPic = el('td');
+      if (st.picture) {
+        const href = '/evidence/' + encodeURIComponent(st.picture);
+        const link = el('a', '', 'Open picture');
+        link.href = href;
+        link.target = '_blank';
+        const img = el('img', 'thumb');
+        img.src = href;
+        img.alt = 'Evidence picture for ' + nice(st.stage);
+        link.append(img);
+        tdPic.append(link);
+      } else {
+        tdPic.append(el('span', 'muted', '—'));
+      }
+      tr.append(tdPic);
+      tbody.append(tr);
+    }
+
+    $('detail-empty').style.display = 'none';
+    $('detail-table-wrap').style.display = '';
+    $('detail-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function loadBoards() {
+  try {
+    const boards = await fetchJson('/api/boards');
+    showError('');
+    $('board-count').textContent = boards.length + (boards.length === 1 ? ' board' : ' boards');
+    const tbody = $('boards-body');
+    tbody.replaceChildren();
+    $('boards-empty').textContent = boards.length ? '' : 'No boards registered or tested yet.';
+    for (const b of boards) {
+      const tr = el('tr');
+      const tdUid = el('td', 'nowrap');
+      const btn = el('button', 'board-btn', b.board_uid);
+      btn.type = 'button';
+      btn.onclick = () => {
+        $('q-board').value = b.board_uid;
+        loadRuns();
+      };
+      tdUid.append(btn);
+      if (b.variant) tdUid.append(el('div', 'muted', b.variant));
+
+      const tdVerdict = el('td', 'nowrap');
+      tdVerdict.append(el('span', 'badge ' + verdictClass(b.latest_verdict), b.latest_verdict));
+
+      tr.append(
+        tdUid,
+        el('td', 'nowrap', String(b.test_count)),
+        tdVerdict,
+        el('td', 'nowrap muted', fmtTime(b.last_tested_at)),
+      );
+      tbody.append(tr);
+    }
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function registerBoards() {
+  const msg = $('reg-msg');
+  const lines = $('reg-ids').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (!lines.length) {
+    msg.className = 'msg bad';
+    msg.textContent = 'Enter at least one board ID.';
+    return;
+  }
+  $('btn-register').disabled = true;
+  try {
+    const res = await fetchJson('/api/boards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: lines }),
+    });
+    const parts = [];
+    if (res.added.length) parts.push('Added ' + res.added.length);
+    if (res.existing.length) parts.push(res.existing.length + ' already registered');
+    msg.className = 'msg ok';
+    msg.textContent = parts.length ? parts.join(', ') + '.' : 'No valid IDs found.';
+    $('reg-ids').value = '';
+    loadBoards();
+  } catch (e) {
+    msg.className = 'msg bad';
+    msg.textContent = e.message;
+  } finally {
+    $('btn-register').disabled = false;
+  }
+}
+
+let searchTimer = null;
+$('q-board').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadRuns, 150);
+});
+$('q-verdict').addEventListener('change', loadRuns);
+$('btn-clear').onclick = () => {
+  $('q-board').value = '';
+  $('q-verdict').value = '';
+  loadRuns();
+};
+$('btn-refresh').onclick = () => { loadRuns(); loadBoards(); };
+$('btn-register').onclick = registerBoards;
+
+const initialRun = new URLSearchParams(window.location.search).get('run');
+loadRuns();
+loadBoards();
+if (initialRun && /^\d+$/.test(initialRun)) selectRun(Number(initialRun));
+</script>
+</body>
+</html>

@@ -54,6 +54,7 @@ the reference image and the code. Run on the real link with `python -m vision se
 | `protocol.py` | Line framing and request validation |
 | `service.py` | BEGIN / CHECK / TRACE handling, serial loop, revision hash |
 | `evidence.py` | `results.jsonl` and failure images |
+| `db.py` | SQLite board & test history (`data/fct.db`), CSV export, JSON import |
 | `lab.py`, `sources.py`, `synth.py` | Hand-driven ESP32 side, video playback, synthetic frames |
 
 ## The WLC board (variants/wlc)
@@ -96,3 +97,26 @@ python tools/build_wlc_variant.py recordings/fit.mp4 variants/wlc_live
 `variants/wlc_live/vision.json` keeps the camera number, the mounting-hole match limit (0.65)
 and the green colour limit (`core_ring.green_dg_max` 30) across re-fits. `sequence.json` lists
 `ignore_in_stage_checks` (LED16 until its role is confirmed).
+
+## Board history and backup
+
+Every finished run is saved to both `runs/<time>_<serial>.json` and the SQLite database
+`data/fct.db` (override with `--db <path>`). Retests are always appended as new runs; history is
+never overwritten or deleted.
+
+- **History page:** click **History** on the live page (or open `http://localhost:8000/history`)
+  to search by board ID, filter by `PASS` / `FAIL` / `INCOMPLETE`, inspect every stage and its
+  evidence picture, view all boards with their latest verdict, pre-register board IDs (one per
+  line), or download a spreadsheet with **Export CSV**.
+- **Board IDs:** type or scan a board ID before or during a test. If a board finishes without an
+  ID, typing or scanning the ID immediately after attaches it to that run (only if it has no ID
+  yet). The ID box clears automatically before the next board, and **Reset / new board** also
+  clears it.
+- **Import older JSON runs:** safe to run more than once (already-imported files are skipped):
+
+```powershell
+.\.venv\Scripts\python.exe -m vision import-runs --runs runs --db data/fct.db
+```
+
+- **Backup:** close the web app first, then copy both `data/fct.db` and the `vision_evidence/`
+  folder to your backup drive. To restore, put those two back before starting the app again.

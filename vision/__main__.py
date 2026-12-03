@@ -260,11 +260,33 @@ def cmd_app(args: argparse.Namespace) -> None:
     except SequenceError as exc:
         raise SystemExit(str(exc)) from exc
     capture.start()
-    app = App(cfg, state, capture, seq, service.evidence, Path(args.runs))
+    app = App(cfg, state, capture, seq, service.evidence, Path(args.runs), db_path=Path(args.db))
     try:
         run_app(app, args.host, args.port, not args.no_browser)
     finally:
         capture.stop_event.set()
+
+
+def cmd_import_runs(args: argparse.Namespace) -> None:
+    """Import existing runs/*.json files into the SQLite history database."""
+    from .db import HistoryDB
+
+    order: list[str] | None = None
+    if args.variant_dir:
+        seq_path = Path(args.variant_dir) / "sequence.json"
+        if seq_path.is_file():
+            try:
+                order = stage_names(load_sequence(seq_path))
+            except SequenceError as exc:
+                raise SystemExit(str(exc)) from exc
+    db = HistoryDB(Path(args.db))
+    summary = db.import_runs_dir(Path(args.runs), stage_order=order)
+    print(
+        f"Imported {summary['imported']} runs, skipped {summary['skipped']} existing "
+        f"({args.db})"
+    )
+    for err in summary["errors"]:
+        print(f"  error: {err}", file=sys.stderr)
 
 
 def _headless(between: Any, done: threading.Event, capture: CaptureThread) -> None:
@@ -361,6 +383,7 @@ def main() -> None:
             p.add_argument("--no-preview", action="store_true")
         if name == "app":
             p.add_argument("--runs", default="runs", help="folder for saved run results")
+            p.add_argument("--db", default="data/fct.db", help="SQLite history database file")
             p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from the phone too")
             p.add_argument("--port", type=int, default=8000)
             p.add_argument("--no-browser", action="store_true")
@@ -379,6 +402,11 @@ def main() -> None:
     p.add_argument("--port", required=True)
     p = add("demo-video", cmd_demo_video, "write a synthetic LED video and reference image")
     p.add_argument("--out", default="recordings/demo.mp4")
+    p = sub.add_parser("import-runs", help="import existing runs/*.json into the SQLite database")
+    p.add_argument("--runs", default="runs", help="folder containing saved run JSON files")
+    p.add_argument("--db", default="data/fct.db", help="SQLite history database file")
+    p.add_argument("--variant-dir", default="", help="optional variant folder for stage order")
+    p.set_defaults(func=cmd_import_runs)
 
     args = parser.parse_args()
     args.func(args)
