@@ -93,11 +93,3 @@ def test_load_sequence(tmp_path):
         pass
     else:
         raise AssertionError
-
-
-def test_wait_for_stage_passes_once_the_led_goes_off(monkeypatch):
-    from vision import checks
-
-    answers = iter([False, False, True])
-    monkeypatch.setattr(checks, "stage_check", lambda *a: {"ok": next(answers)})
-    assert checks.wait_for_stage(None, None, SEQ, "sump_25", None, 5.0, interval=0)["ok"]

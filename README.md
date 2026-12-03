@@ -76,12 +76,15 @@ limits were tuned on overexposed recordings, so lower the exposure for the final
 ## The web app (what you run in the lab)
 
 Double-click `start.bat` (or `python -m vision app --variant-dir variants/wlc_live`). The browser
-opens http://localhost:8000 with the live camera view, an LED table, and a guided test:
-press **Start run**, enter the board serial, then **Check** each stage (sump 25/50/100, flow,
-tank 25/50/100). The flow step watches the chase for 8 s and names any LED that never lights.
-**Finish run** saves `runs/<time>_<serial>.json` with PASS / FAIL / INCOMPLETE; failed checks
-keep a picture in `vision_evidence/`. Add `--host 0.0.0.0` to open it from the phone's browser
-on the same Wi-Fi.
+opens http://localhost:8000. **No clicking while testing:** load and power the board, and the app
+starts a run when it sees the start state, ticks off each stage as the board reaches it (fixed
+order: sensors off, sump 25/50/100, water flow, tank 25/50/100 with motor off), judges the
+water-flow chase, shows BOARD PASS / FAIL and saves `runs/<time>_<serial>.json`. Remove or power
+off the board and it waits for the next one. The rules are in `vision/auto.py`. Failed stages keep
+a picture in `vision_evidence/`. Add `--host 0.0.0.0` to open it from the phone's browser.
+
+The board must sit where the boxes were fitted (use a jig or corner stops); there is no
+automatic re-alignment yet.
 
 Phone camera: Iriun Webcam, USB, screen on, phone fixed. If the board or phone moves, re-fit:
 

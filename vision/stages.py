@@ -6,6 +6,7 @@ Pure functions: no camera and no OpenCV, so they are easy to test. The lab comma
 from __future__ import annotations
 
 import json
+from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -99,3 +100,22 @@ def flow_verdict(events: list[dict[str, Any]], order: list[str]) -> tuple[bool, 
     if len(appearances) < len(order) and not problems:
         problems.append(f"only {len(appearances)} steps seen, need a full pass of {len(order)}")
     return not problems, problems, appearances
+
+
+def steady_pattern(patterns: list[dict[str, str]], skip: set[str]) -> dict[str, str] | None:
+    """The LEDs that are steadily lit over a window of frames, or None while they are changing.
+
+    Judged per LED, so a short drop-out (LED2 blinks off once per chase cycle) does not count:
+    lit in at least 65% of the frames is on, in at most 35% is off, anything between is changing.
+    """
+    if not patterns:
+        return None
+    steady: dict[str, str] = {}
+    for name in {n for p in patterns for n in p} - skip:
+        colours = Counter(p[name] for p in patterns if name in p)
+        share = sum(colours.values()) / len(patterns)
+        if share >= 0.65:
+            steady[name] = colours.most_common(1)[0][0]
+        elif share > 0.35:
+            return None
+    return steady

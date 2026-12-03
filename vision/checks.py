@@ -84,23 +84,6 @@ def stage_check(
     return _result(state, evidence, "stage", name, ok, problems, seen)
 
 
-def wait_for_stage(
-    state: CameraState, cfg: VisionConfig, seq: dict[str, Any], name: str,
-    evidence: EvidenceLog | None, timeout: float, interval: float = 0.5,
-) -> dict[str, Any]:
-    """Repeat a stage check until it passes or ``timeout`` passes (for delayed changes).
-
-    Only the final failing attempt saves an evidence picture.
-    """
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = stage_check(state, cfg, seq, name, None)
-        if result["ok"]:
-            return result
-        time.sleep(interval)
-    return stage_check(state, cfg, seq, name, evidence)
-
-
 def flow_check(
     state: CameraState, cfg: VisionConfig, seq: dict[str, Any], seconds: float,
     evidence: EvidenceLog | None,

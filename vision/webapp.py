@@ -1,4 +1,4 @@
-"""Local web app: live camera view, LED table, guided stage-by-stage test and saved results.
+"""Local web app: live camera view and a hands-free test that follows the board by itself.
 
 Runs on the laptop next to the camera: ``python -m vision app --variant-dir variants/wlc_live``.
 The phone only supplies the picture. Standard library only (http.server), no extra packages.
@@ -17,8 +17,9 @@ from typing import Any
 
 import cv2
 
+from .auto import AutoTester
 from .camera import CameraState, CaptureThread
-from .checks import camera_blank, flow_check, stage_check, wait_for_stage
+from .checks import camera_blank
 from .config import VisionConfig
 from .detect import draw_overlay
 from .evidence import EvidenceLog
@@ -26,20 +27,15 @@ from .stages import stage_names
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 EVIDENCE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jpg$")
-FLOW_SECONDS = 8.0
-# Stages whose end state arrives late: the motor LED goes off some seconds after the tank is full.
-DELAYED_STAGES = {"tank_100_motor_off": 30.0}
-
 INSTRUCTIONS = {
-    "all_sensors_off": "Power the board with every sensor input off.",
+    "all_sensors_off": "Load the board and power it, with every sensor input off.",
     "sump_25": "Set the sump level input to 25%.",
     "sump_50": "Set the sump level input to 50%.",
     "sump_100": "Set the sump level input to 100%.",
-    "water_flow": "Start the water-flow input so the six-LED chase is running. Keep it running.",
+    "water_flow": "Start the water flow and keep the LEDs chasing for about 8 s.",
     "tank_25": "Set the tank level input to 25%.",
     "tank_50": "Set the tank level input to 50%.",
-    "tank_100_motor_off": "Set the tank level input to 100%, then press Check. "
-                          "It waits up to 30 s for the motor LED to go off.",
+    "tank_100_motor_off": "Set the tank level to 100% and wait for the motor LED to go off.",
 }
 
 
@@ -60,11 +56,14 @@ class App:
         runs_dir: Path,
     ) -> None:
         self.cfg, self.state, self.capture = cfg, state, capture
-        self.seq, self.evidence, self.runs_dir = seq, evidence, runs_dir
+        self.evidence, self.runs_dir = evidence, runs_dir
         runs_dir.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
-        self.task: dict[str, Any] | None = None
-        self.run: dict[str, Any] | None = None
+        self.tester = AutoTester(
+            seq, cfg.variant, on_finish=self.save_run, save_image=self.save_image,
+            stable_frames=cfg.stable_frames,
+        )
+        self.fed_until = 0.0
         self.roles = {
             name: info.get("role_proposed", "")
             for name, info in seq.get("led_map", {}).get("fitted", {}).items()
@@ -73,6 +72,41 @@ class App:
             {"id": s, "instruction": INSTRUCTIONS.get(s, "Set the board to this stage.")}
             for s in stage_names(seq)
         ]
+
+    # ---- following the board ----
+    def pump(self) -> None:
+        """Hand every new camera frame to the tester."""
+        with self.state.cv:
+            new = [(ts, p) for ts, p in self.state.frames if ts > self.fed_until]
+        with self.lock:
+            for ts, pattern in new:
+                self.tester.feed(ts, pattern)
+                self.fed_until = ts
+            self.state.summary = self.headline()
+
+    def monitor(self, stop: threading.Event) -> None:
+        while not stop.wait(0.2):
+            self.pump()
+
+    def headline(self) -> str:
+        t = self.tester
+        if t.phase == "done" and t.last_run:
+            return f"BOARD {t.last_run['verdict']}"
+        if t.phase == "testing":
+            return f"TESTING  now: {t.current or '...'}  next: {t.next_stage()}"
+        return "WAITING FOR BOARD"
+
+    def save_image(self) -> str | None:
+        if self.state.latest is None:
+            return None
+        saved = self.evidence.save_image(self.state.latest)
+        return Path(saved).name if saved else None
+
+    def save_run(self, run: dict[str, Any]) -> None:
+        safe = re.sub(r"[^A-Za-z0-9_-]", "", run["serial"]) or "board"
+        name = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"_{safe}.json"
+        run["file"] = name
+        (self.runs_dir / name).write_text(json.dumps(run, indent=2), encoding="utf-8")
 
     # ---- reading ----
     def status(self) -> dict[str, Any]:
@@ -90,7 +124,7 @@ class App:
             for name in self.cfg.leds
         ]
         with self.lock:
-            task, run = self.task, self.run
+            auto = json.loads(json.dumps(self.tester.snapshot()))
         return {
             "variant": self.cfg.variant,
             "camera": "error" if self.capture.error else ("blank" if blank else "ok"),
@@ -98,8 +132,7 @@ class App:
             "board": "unknown" if obs is None else ("ok" if pattern is not None else "shifted"),
             "leds": leds,
             "steps": self.steps,
-            "task": task,
-            "run": run,
+            "auto": auto,
         }
 
     def recent_runs(self, limit: int = 8) -> list[dict[str, Any]]:
@@ -114,59 +147,15 @@ class App:
                 continue
         return out
 
-    # ---- doing ----
-    def start_check(self, name: str) -> bool:
-        if name not in stage_names(self.seq):
-            return False
+    # ---- the few things an operator may do ----
+    def set_serial(self, serial: str) -> None:
         with self.lock:
-            if self.task and self.task["state"] == "running":
-                return False
-            self.task = {"name": name, "state": "running", "result": None}
-        threading.Thread(target=self._run_check, args=(name,), daemon=True).start()
-        return True
+            self.tester.serial = serial[:40]
 
-    def _run_check(self, name: str) -> None:
-        try:
-            if name in DELAYED_STAGES:
-                results = [wait_for_stage(self.state, self.cfg, self.seq, name, self.evidence,
-                                          DELAYED_STAGES[name])]
-            else:
-                results = [stage_check(self.state, self.cfg, self.seq, name, self.evidence)]
-            if name == "water_flow":
-                results.append(flow_check(self.state, self.cfg, self.seq, FLOW_SECONDS, self.evidence))
-        except Exception as exc:  # noqa: BLE001 - a failed check must never leave the page on "running"
-            results = [{"kind": "stage", "name": name, "ok": False, "seen": None, "image": None,
-                        "problems": [f"internal error: {exc}"], "utc": _now()}]
-        entry = {"step": name, "ok": all(r["ok"] for r in results), "results": results}
+    def reset(self) -> None:
+        """Drop the current board (saved runs stay) and wait for the next one."""
         with self.lock:
-            self.task = {"name": name, "state": "done", "result": entry}
-            if self.run is not None:
-                self.run["steps"][name] = entry
-
-    def new_run(self, serial: str) -> None:
-        with self.lock:
-            self.run = {"serial": serial[:40], "started": _now(), "steps": {}}
-
-    def finish_run(self) -> dict[str, Any] | None:
-        with self.lock:
-            run, self.run = self.run, None
-        if run is None:
-            return None
-        required = stage_names(self.seq)
-        done = run["steps"]
-        if any(not done[s]["ok"] for s in required if s in done):
-            verdict = "FAIL"
-        elif any(s not in done for s in required):
-            verdict = "INCOMPLETE"
-        else:
-            verdict = "PASS"
-        run.update({"finished": _now(), "verdict": verdict, "variant": self.cfg.variant,
-                    "missing_steps": [s for s in required if s not in done]})
-        safe = re.sub(r"[^A-Za-z0-9_-]", "", run["serial"]) or "board"
-        name = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + f"_{safe}.json"
-        (self.runs_dir / name).write_text(json.dumps(run, indent=2), encoding="utf-8")
-        run["file"] = name
-        return run
+            self.tester.reset()
 
 
 def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler]:
@@ -215,15 +204,12 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
 
         def do_POST(self) -> None:
             path, body = self.path.split("?")[0], self._body()
-            if path == "/api/check":
-                started = app.start_check(str(body.get("step", "")))
-                self._json({"started": started}, 200 if started else 409)
-            elif path == "/api/run/new":
-                app.new_run(str(body.get("serial", "")))
+            if path == "/api/serial":
+                app.set_serial(str(body.get("serial", "")))
                 self._json({"ok": True})
-            elif path == "/api/run/finish":
-                result = app.finish_run()
-                self._json(result or {"error": "no run in progress"}, 200 if result else 409)
+            elif path == "/api/reset":
+                app.reset()
+                self._json({"ok": True})
             else:
                 self._json({"error": "not found"}, 404)
 
@@ -257,6 +243,7 @@ def run_app(
     stop = threading.Event()
     server = ThreadingHTTPServer((host, port), make_handler(app, stop))
     server.daemon_threads = True
+    threading.Thread(target=app.monitor, args=(stop,), daemon=True).start()
     url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}"
     print(f"FCT vision app running at {url}   (Ctrl+C to stop)")
     if open_browser:
