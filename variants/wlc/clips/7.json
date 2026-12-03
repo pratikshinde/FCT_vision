@@ -1,0 +1,272 @@
+{
+  "video": "7_Water Tank at 50% - w50.mp4",
+  "frames": 353,
+  "invalid_frames": 0,
+  "fps": 29.94,
+  "led_intervals": {
+    "LED12": [
+      {
+        "colour": "green",
+        "from_s": 1.603,
+        "to_s": 2.004
+      },
+      {
+        "colour": "green",
+        "from_s": 4.174,
+        "to_s": 4.542
+      },
+      {
+        "colour": "green",
+        "from_s": 6.746,
+        "to_s": 7.113
+      },
+      {
+        "colour": "green",
+        "from_s": 9.317,
+        "to_s": 9.685
+      }
+    ],
+    "LED13": [],
+    "LED11": [
+      {
+        "colour": "green",
+        "from_s": 1.202,
+        "to_s": 1.603
+      },
+      {
+        "colour": "green",
+        "from_s": 3.874,
+        "to_s": 4.174
+      },
+      {
+        "colour": "green",
+        "from_s": 6.379,
+        "to_s": 6.746
+      },
+      {
+        "colour": "green",
+        "from_s": 8.95,
+        "to_s": 9.317
+      },
+      {
+        "colour": "green",
+        "from_s": 11.521,
+        "to_s": 11.79
+      }
+    ],
+    "LED14": [
+      {
+        "colour": "green",
+        "from_s": 4.909,
+        "to_s": 11.79
+      }
+    ],
+    "LED15": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 11.79
+      }
+    ],
+    "LED16": [
+      {
+        "colour": "green",
+        "from_s": 3.874,
+        "to_s": 4.174
+      },
+      {
+        "colour": "green",
+        "from_s": 4.909,
+        "to_s": 5.143
+      },
+      {
+        "colour": "green",
+        "from_s": 5.744,
+        "to_s": 5.878
+      },
+      {
+        "colour": "green",
+        "from_s": 6.278,
+        "to_s": 6.746
+      },
+      {
+        "colour": "green",
+        "from_s": 8.816,
+        "to_s": 9.317
+      },
+      {
+        "colour": "green",
+        "from_s": 11.521,
+        "to_s": 11.79
+      }
+    ],
+    "LED10": [
+      {
+        "colour": "green",
+        "from_s": 0.868,
+        "to_s": 1.202
+      },
+      {
+        "colour": "green",
+        "from_s": 3.44,
+        "to_s": 3.874
+      },
+      {
+        "colour": "green",
+        "from_s": 6.011,
+        "to_s": 6.379
+      },
+      {
+        "colour": "green",
+        "from_s": 8.583,
+        "to_s": 8.95
+      },
+      {
+        "colour": "green",
+        "from_s": 11.154,
+        "to_s": 11.521
+      }
+    ],
+    "LED2": [
+      {
+        "colour": "red",
+        "from_s": 0.134,
+        "to_s": 0.501
+      },
+      {
+        "colour": "red",
+        "from_s": 0.868,
+        "to_s": 3.072
+      },
+      {
+        "colour": "red",
+        "from_s": 3.44,
+        "to_s": 5.644
+      },
+      {
+        "colour": "red",
+        "from_s": 6.011,
+        "to_s": 8.215
+      },
+      {
+        "colour": "red",
+        "from_s": 8.583,
+        "to_s": 10.787
+      },
+      {
+        "colour": "red",
+        "from_s": 11.288,
+        "to_s": 11.79
+      }
+    ],
+    "LED8": [
+      {
+        "colour": "green",
+        "from_s": 0.501,
+        "to_s": 0.868
+      },
+      {
+        "colour": "green",
+        "from_s": 3.072,
+        "to_s": 3.44
+      },
+      {
+        "colour": "green",
+        "from_s": 5.644,
+        "to_s": 6.011
+      },
+      {
+        "colour": "green",
+        "from_s": 8.215,
+        "to_s": 8.583
+      },
+      {
+        "colour": "green",
+        "from_s": 10.787,
+        "to_s": 11.154
+      }
+    ],
+    "LED5": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 11.79
+      }
+    ],
+    "LED7": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 0.501
+      },
+      {
+        "colour": "green",
+        "from_s": 2.705,
+        "to_s": 3.072
+      },
+      {
+        "colour": "green",
+        "from_s": 5.276,
+        "to_s": 5.644
+      },
+      {
+        "colour": "green",
+        "from_s": 7.848,
+        "to_s": 8.215
+      },
+      {
+        "colour": "green",
+        "from_s": 10.419,
+        "to_s": 10.787
+      }
+    ],
+    "LED4": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 11.79
+      }
+    ],
+    "LED6": [
+      {
+        "colour": "green",
+        "from_s": 2.304,
+        "to_s": 2.705
+      },
+      {
+        "colour": "green",
+        "from_s": 4.909,
+        "to_s": 5.276
+      },
+      {
+        "colour": "green",
+        "from_s": 7.481,
+        "to_s": 7.848
+      },
+      {
+        "colour": "green",
+        "from_s": 10.052,
+        "to_s": 10.419
+      }
+    ],
+    "LED20": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 11.79
+      }
+    ],
+    "LED3": [
+      {
+        "colour": "green",
+        "from_s": 0.134,
+        "to_s": 2.004
+      },
+      {
+        "colour": "green",
+        "from_s": 2.304,
+        "to_s": 11.79
+      }
+    ]
+  }
+}

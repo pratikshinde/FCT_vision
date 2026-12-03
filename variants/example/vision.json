@@ -1,0 +1,24 @@
+{
+  "variant": "TEST-VARIANT",
+  "camera": 0,
+  "port": "COM5",
+  "width": 640,
+  "height": 480,
+  "fps": 30,
+  "settle_ms": 100,
+  "sample_ms": 300,
+  "stable_frames": 3,
+  "max_gap_ms": 150,
+  "max_trace_ms": 30000,
+  "landmark_score": 0.75,
+  "landmarks": [[70, 70, 22, 22], [530, 380, 22, 22]],
+  "leds": {
+    "EMPTY": {"roi": [140, 220, 20, 20], "v_min": 135, "s_min": 95, "on_px": 18, "colour_fraction": 0.70},
+    "L1": {"roi": [180, 220, 20, 20], "v_min": 135, "s_min": 95, "on_px": 18, "colour_fraction": 0.70},
+    "L2": {"roi": [220, 220, 20, 20], "v_min": 135, "s_min": 95, "on_px": 18, "colour_fraction": 0.70}
+  },
+  "hue_ranges": {
+    "red": [[0, 12], [165, 179]],
+    "green": [[35, 95]]
+  }
+}

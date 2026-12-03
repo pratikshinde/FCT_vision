@@ -1,0 +1,59 @@
+{
+  "video": "4_Sump at 100%-s75.mp4",
+  "frames": 281,
+  "invalid_frames": 0,
+  "fps": 29.96,
+  "led_intervals": {
+    "LED12": [],
+    "LED13": [],
+    "LED11": [],
+    "LED14": [],
+    "LED15": [],
+    "LED16": [
+      {
+        "colour": "red",
+        "from_s": 0.0,
+        "to_s": 9.38
+      }
+    ],
+    "LED10": [],
+    "LED2": [
+      {
+        "colour": "red",
+        "from_s": 0.0,
+        "to_s": 9.38
+      }
+    ],
+    "LED8": [],
+    "LED5": [
+      {
+        "colour": "green",
+        "from_s": 2.203,
+        "to_s": 9.38
+      }
+    ],
+    "LED7": [],
+    "LED4": [
+      {
+        "colour": "green",
+        "from_s": 0.0,
+        "to_s": 9.38
+      }
+    ],
+    "LED6": [],
+    "LED20": [
+      {
+        "colour": "green",
+        "from_s": 0.0,
+        "to_s": 9.38
+      }
+    ],
+    "LED3": [
+      {
+        "colour": "green",
+        "from_s": 0.0,
+        "to_s": 9.38
+      }
+    ]
+  }
+}

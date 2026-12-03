@@ -1,0 +1,74 @@
+{
+  "variant": "S25-DEMO",
+  "camera": 0,
+  "port": "COM5",
+  "width": 848,
+  "height": 478,
+  "fps": 30,
+  "settle_ms": 100,
+  "sample_ms": 300,
+  "stable_frames": 3,
+  "max_gap_ms": 150,
+  "max_trace_ms": 30000,
+  "landmark_score": 0.75,
+  "landmarks": [
+    [
+      100,
+      80,
+      40,
+      40
+    ],
+    [
+      410,
+      396,
+      40,
+      40
+    ]
+  ],
+  "leds": {
+    "PWR": {
+      "roi": [
+        238,
+        206,
+        40,
+        40
+      ],
+      "v_min": 200,
+      "s_min": 90,
+      "on_px": 100,
+      "colour_fraction": 0.6,
+      "ignore_white": true
+    },
+    "LEVEL": {
+      "roi": [
+        552,
+        335,
+        60,
+        60
+      ],
+      "v_min": 200,
+      "s_min": 90,
+      "on_px": 150,
+      "colour_fraction": 0.6,
+      "ignore_white": true
+    }
+  },
+  "hue_ranges": {
+    "red": [
+      [
+        0,
+        12
+      ],
+      [
+        165,
+        179
+      ]
+    ],
+    "green": [
+      [
+        35,
+        95
+      ]
+    ]
+  }
+}

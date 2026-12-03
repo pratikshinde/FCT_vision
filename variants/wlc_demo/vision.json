@@ -1,0 +1,243 @@
+{
+  "variant": "WLC",
+  "camera": 0,
+  "port": "COM5",
+  "width": 478,
+  "height": 850,
+  "fps": 30,
+  "settle_ms": 100,
+  "sample_ms": 300,
+  "stable_frames": 3,
+  "max_gap_ms": 150,
+  "max_trace_ms": 120000,
+  "landmark_score": 0.75,
+  "landmarks": [
+    [
+      407,
+      33,
+      40,
+      40
+    ],
+    [
+      196,
+      604,
+      40,
+      40
+    ]
+  ],
+  "leds": {
+    "LED12": {
+      "roi": [
+        120,
+        56,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED13": {
+      "roi": [
+        227,
+        50,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED11": {
+      "roi": [
+        43,
+        118,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED14": {
+      "roi": [
+        228,
+        128,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED15": {
+      "roi": [
+        231,
+        216,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED16": {
+      "roi": [
+        232,
+        264,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED10": {
+      "roi": [
+        46,
+        242,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED2": {
+      "roi": [
+        60,
+        369,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED8": {
+      "roi": [
+        112,
+        368,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED5": {
+      "roi": [
+        96,
+        423,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED7": {
+      "roi": [
+        163,
+        461,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED4": {
+      "roi": [
+        101,
+        504,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED6": {
+      "roi": [
+        163,
+        556,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED20": {
+      "roi": [
+        108,
+        580,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    },
+    "LED3": {
+      "roi": [
+        105,
+        599,
+        30,
+        30
+      ],
+      "v_min": 200,
+      "s_min": 70,
+      "on_px": 25,
+      "colour_fraction": 0.6,
+      "mode": "core_ring"
+    }
+  },
+  "hue_ranges": {
+    "red": [
+      [
+        0,
+        12
+      ],
+      [
+        165,
+        179
+      ]
+    ],
+    "green": [
+      [
+        35,
+        95
+      ]
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+# FCT Vision
+
+Rule-based OpenCV service that watches the WLC board's LED sequence and gives the FCT
+station an independent PASS / FAIL / FIXTURE_FAULT. **No machine learning**: fixed camera,
+fixed lighting, fixed regions, HSV thresholds, stable-frame filtering.
+
+## Setup (Windows, Python 3.11)
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest        # 101 tests, no camera needed
+```
+
+## Try it without a camera
+
+```powershell
+.\.venv\Scripts\python.exe -m vision demo-video --out recordings/demo.mp4
+.\.venv\Scripts\python.exe -m vision replay recordings/demo.mp4 --annotate recordings/demo_annotated.mp4
+.\.venv\Scripts\python.exe -m vision lab --video recordings/demo.mp4
+```
+
+## Lab workflow with the real board
+
+1. `cp -r variants/example variants/<board>` and edit `vision.json` (variant name, LED ids).
+2. Mount the camera, fix exposure and white balance, light the board evenly.
+3. Record clips: `python -m vision record --variant-dir variants/<board> --out recordings/all_off.mp4`
+   (one clip per LED state, plus bad cases: covered LED, shifted board, room light on/off).
+4. `python -m vision setup --variant-dir variants/<board>` (or `--video clip.mp4`): drag
+   nothing - edit the rectangles in `vision.json` until each blue/white box sits on one
+   LED, restart, then press **S** with all LEDs off to save `reference.png`.
+5. `python -m vision observe --variant-dir variants/<board> --video clip.mp4` and read the
+   bright-pixel counts on screen. Set each LED's `on_px` above its highest "off" count and
+   below its lowest "on" count. If those overlap, fix lighting or the ROI, not the threshold.
+6. `python -m vision replay clip.mp4 --variant-dir variants/<board>` prints each state change.
+7. `python -m vision lab --variant-dir variants/<board>` then type:
+   `begin`, `check` (all off), `check L1=green L2=green`, `trace_start`, `trace_end`.
+
+## Serial protocol (ESP32 <-> this PC)
+
+115200 8N1, UTF-8 JSON, one object per line, max 8192 bytes. See `vision/protocol.py`
+and `vision/service.py`. Operations: `BEGIN`, `CHECK`, `TRACE_START`, `TRACE_END`.
+Anything uncertain (timeout, bad frame, unknown colour, stale step) returns
+`FIXTURE_FAULT`, never PASS. Every reply carries `vision_rev`, a SHA-256 of the config,
+the reference image and the code. Run on the real link with `python -m vision serve --port COM5`.
+
+## Layout
+
+| Module | Role |
+|---|---|
+| `config.py` | Validated `vision.json` |
+| `detect.py` | Per-frame observation: alignment, on/off, colour |
+| `camera.py` | Frame buffer, stable observation, ordered traces, capture thread |
+| `protocol.py` | Line framing and request validation |
+| `service.py` | BEGIN / CHECK / TRACE handling, serial loop, revision hash |
+| `evidence.py` | `results.jsonl` and failure images |
+| `lab.py`, `sources.py`, `synth.py` | Hand-driven ESP32 side, video playback, synthetic frames |
+
+## The WLC board (variants/wlc)
+
+`variants/wlc/` holds the real board: all 15 fitted LEDs (LED1, LED9, LED17 have empty pads),
+their positions, and `sequence.json`, the measured LED sequence (sump levels, flow chase,
+tank levels, motor off). LEDs use `"mode": "core_ring"`: a lit LED is a white-hot core inside
+a saturated coloured glow, which separates it from the pale package of an unlit LED on the
+green board (plain brightness limits cannot, the board is too bright).
+
+```powershell
+python tools/build_wlc_variant.py "recordings/1_All sensors off.mp4"      # LED regions from the photo
+python -m vision replay "recordings/2_Sump at 25% - s25.mp4" --variant-dir variants/wlc --timeline --json variants/wlc/clips/2.json
+python tools/build_sequence.py                                              # rebuild sequence.json
+```
+
+Known limits: LED3 and LED20 sit about 17 px apart and cannot be separated reliably; the
+limits were tuned on overexposed recordings, so lower the exposure for the final ones.
+
+## The web app (what you run in the lab)
+
+Double-click `start.bat` (or `python -m vision app --variant-dir variants/wlc_live`). The browser
+opens http://localhost:8000 with the live camera view, an LED table, and a guided test:
+press **Start run**, enter the board serial, then **Check** each stage (sump 25/50/100, flow,
+tank 25/50/100). The flow step watches the chase for 8 s and names any LED that never lights.
+**Finish run** saves `runs/<time>_<serial>.json` with PASS / FAIL / INCOMPLETE; failed checks
+keep a picture in `vision_evidence/`. Add `--host 0.0.0.0` to open it from the phone's browser
+on the same Wi-Fi.
+
+Phone camera: Iriun Webcam, USB, screen on, phone fixed. If the board or phone moves, re-fit:
+
+```powershell
+python -m vision record --variant-dir variants/wlc_live --out recordings/fit.mp4 --seconds 4
+python tools/build_wlc_variant.py recordings/fit.mp4 variants/wlc_live
+```
+
+`variants/wlc_live/vision.json` keeps the camera number, the mounting-hole match limit (0.65)
+and the green colour limit (`core_ring.green_dg_max` 30) across re-fits. `sequence.json` lists
+`ignore_in_stage_checks` (LED16 until its role is confirmed).

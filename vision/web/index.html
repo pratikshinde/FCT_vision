@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCT Vision</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1b1f24; --muted: #66707c; --line: #dde1e6;
+    --ok: #137a3a; --okbg: #e3f4e9; --bad: #b3261e; --badbg: #fbe6e4; --warn: #8a5a00; --warnbg: #fff1d6;
+    --accent: #1f5fd6; --off: #9aa3ad;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --card: #1c2025; --text: #e8ebee; --muted: #98a2ad; --line: #2c333b;
+      --ok: #5fd08a; --okbg: #17331f; --bad: #ff8a80; --badbg: #3a1c1a; --warn: #f0c060; --warnbg: #3a2d10;
+      --accent: #7aa7ff; --off: #66707c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); }
+  .pill.ok { color: var(--ok); background: var(--okbg); border-color: transparent; }
+  .pill.bad { color: var(--bad); background: var(--badbg); border-color: transparent; }
+  .pill.warn { color: var(--warn); background: var(--warnbg); border-color: transparent; }
+  #video { width: 100%; border-radius: 8px; background: #000; display: block; min-height: 120px; }
+  .step { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .step:first-of-type { border-top: 0; }
+  .step .name { font-weight: 600; }
+  .step .hint { color: var(--muted); font-size: 13px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent);
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input[type=text] { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+                     background: var(--bg); color: var(--text); width: 170px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; border-top: 0; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--off); }
+  .dot.green { background: #2ecc71; } .dot.red { background: #e74c3c; }
+  #result { margin-top: 12px; padding: 10px 12px; border-radius: 8px; display: none; }
+  #result.ok { background: var(--okbg); color: var(--ok); }
+  #result.bad { background: var(--badbg); color: var(--bad); }
+  #result ul { margin: 6px 0 0; padding-left: 18px; }
+  #result a { color: inherit; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+  .badge.ok { color: var(--ok); background: var(--okbg); } .badge.bad { color: var(--bad); background: var(--badbg); }
+  .badge.run { color: var(--warn); background: var(--warnbg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>FCT Vision <span class="muted" id="variant"></span></h1>
+  <div class="pills"><span class="pill" id="p-camera">Camera</span><span class="pill" id="p-board">Board</span></div>
+</header>
+<main>
+  <section>
+    <div class="card"><h2>Live view</h2><img id="video" src="/stream.mjpg" alt="Live camera view with LED boxes"></div>
+    <div class="card" style="margin-top:16px"><h2>LEDs</h2>
+      <table><thead><tr><th>LED</th><th>State</th><th>Role</th></tr></thead><tbody id="leds"></tbody></table>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h2>Guided test</h2>
+      <div class="row">
+        <input type="text" id="serial" placeholder="Board serial (optional)" maxlength="40">
+        <button id="start-run">Start run</button>
+        <button id="finish-run" class="secondary" disabled>Finish run</button>
+      </div>
+      <div class="muted" id="run-hint">Without a run, checks still work but nothing is saved.</div>
+      <div id="steps"></div>
+      <div id="result"></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Saved runs</h2><div id="runs" class="muted">None yet.</div></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return { status: r.status, data: await r.json() };
+}
+function pill(id, text, kind) { const p = $(id); p.textContent = text; p.className = 'pill ' + kind; }
+
+function showResult(entry) {
+  const box = $('result');
+  box.style.display = 'block';
+  box.className = entry.ok ? 'ok' : 'bad';
+  box.replaceChildren();
+  box.append(el('strong', '', (entry.ok ? 'PASS' : 'FAIL') + ' - ' + entry.step));
+  for (const r of entry.results) {
+    if (!r.ok) {
+      const ul = el('ul');
+      for (const p of r.problems) ul.append(el('li', '', p));
+      box.append(ul);
+    }
+    if (Array.isArray(r.seen) && r.seen.length) box.append(el('div', 'muted', 'Chase seen: ' + r.seen.join(' > ')));
+    if (r.seen && !Array.isArray(r.seen)) {
+      const lit = Object.entries(r.seen).map(([k, v]) => k + '=' + v).join(', ') || 'all off';
+      box.append(el('div', 'muted', 'Steady LEDs seen: ' + lit));
+    }
+    if (r.image) {
+      const a = el('a', '', 'Evidence picture');
+      a.href = '/evidence/' + encodeURIComponent(r.image); a.target = '_blank';
+      box.append(el('div', 'muted')); box.lastChild.append(a);
+    }
+  }
+}
+
+function render(s) {
+  $('variant').textContent = s.variant;
+  pill('p-camera', 'Camera: ' + (s.camera === 'ok' ? 'OK' : s.camera === 'blank' ? 'no picture (reconnect phone)' : 'error'),
+       s.camera === 'ok' ? 'ok' : 'bad');
+  pill('p-board', 'Board: ' + (s.board === 'ok' ? 'in place' : s.board === 'shifted' ? 'MOVED - re-fit needed' : '...'),
+       s.board === 'ok' ? 'ok' : s.board === 'shifted' ? 'bad' : 'warn');
+
+  const tbody = $('leds'); tbody.replaceChildren();
+  for (const led of s.leds) {
+    const tr = el('tr'), td = el('td');
+    td.append(el('span', 'dot ' + (led.state === 'green' || led.state === 'red' ? led.state : '')), document.createTextNode(led.name));
+    tr.append(td, el('td', '', led.state), el('td', 'muted', led.role));
+    tbody.append(tr);
+  }
+
+  const running = s.task && s.task.state === 'running';
+  const run = s.run;
+  $('start-run').disabled = !!run;
+  $('finish-run').disabled = !run;
+  $('serial').disabled = !!run;
+  $('run-hint').textContent = run ? 'Run in progress for "' + (run.serial || 'board') + '". Checks are being recorded.'
+                                  : 'Without a run, checks still work but nothing is saved.';
+
+  const steps = $('steps'); steps.replaceChildren();
+  for (const st of s.steps) {
+    const done = run && run.steps[st.id];
+    const row = el('div', 'step'), left = el('div');
+    const name = el('div', 'name', st.id.replaceAll('_', ' '));
+    if (running && s.task.name === st.id) name.append(el('span', 'badge run', 'checking...'));
+    else if (done) name.append(el('span', 'badge ' + (done.ok ? 'ok' : 'bad'), done.ok ? 'PASS' : 'FAIL'));
+    left.append(name, el('div', 'hint', st.instruction));
+    const btn = el('button', 'secondary', st.id === 'water_flow' ? 'Check (8 s)' : 'Check');
+    btn.disabled = !!running || s.camera !== 'ok' || s.board !== 'ok';
+    btn.onclick = async () => { const r = await post('/api/check', { step: st.id }); if (!r.data.started) alert('Another check is still running.'); };
+    row.append(left, btn); steps.append(row);
+  }
+  if (s.task && s.task.state === 'done') {
+    const key = s.task.name + JSON.stringify(s.task.result.results.map(r => r.utc));
+    if (key !== current) { current = key; showResult(s.task.result); }
+  }
+}
+
+async function tick() {
+  try { render(await (await fetch('/api/status')).json()); }
+  catch (e) { pill('p-camera', 'App not reachable', 'bad'); }
+  setTimeout(tick, 600);
+}
+async function loadRuns() {
+  try {
+    const runs = await (await fetch('/api/runs')).json();
+    const box = $('runs'); box.replaceChildren();
+    if (!runs.length) { box.textContent = 'None yet.'; return; }
+    for (const r of runs) box.append(el('div', '', (r.finished || '') + '  ' + (r.serial || 'board') + '  ' + r.verdict));
+  } catch (e) { /* ignore */ }
+}
+$('start-run').onclick = async () => { await post('/api/run/new', { serial: $('serial').value.trim() }); $('result').style.display = 'none'; };
+$('finish-run').onclick = async () => {
+  const r = await post('/api/run/finish');
+  if (r.data.verdict) { const box = $('result'); box.style.display = 'block';
+    box.className = r.data.verdict === 'PASS' ? 'ok' : 'bad'; box.textContent = 'Run ' + r.data.verdict + ' - saved as runs/' + r.data.file; }
+  loadRuns();
+};
+tick(); loadRuns(); setInterval(loadRuns, 5000);
+</script>
+</body>
+</html>

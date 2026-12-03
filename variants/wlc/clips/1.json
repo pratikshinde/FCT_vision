@@ -1,0 +1,35 @@
+{
+  "video": "1_All sensors off.mp4",
+  "frames": 311,
+  "invalid_frames": 0,
+  "fps": 29.97,
+  "led_intervals": {
+    "LED12": [],
+    "LED13": [],
+    "LED11": [],
+    "LED14": [],
+    "LED15": [],
+    "LED16": [
+      {
+        "colour": "red",
+        "from_s": 0.0,
+        "to_s": 10.38
+      }
+    ],
+    "LED10": [],
+    "LED2": [],
+    "LED8": [],
+    "LED5": [],
+    "LED7": [],
+    "LED4": [],
+    "LED6": [],
+    "LED20": [],
+    "LED3": [
+      {
+        "colour": "red",
+        "from_s": 0.367,
+        "to_s": 10.38
+      }
+    ]
+  }
+}
