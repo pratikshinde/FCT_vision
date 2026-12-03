@@ -26,11 +26,15 @@ from .config import VisionConfig
 from .db import HistoryDB, normalize_board_uid
 from .detect import draw_overlay
 from .evidence import EvidenceLog
-from .stages import stage_names
+from .pcb import PcbLink, compare_leds, read_serial, run_fake
+from .stages import chase_order, stage_expected, stage_names
 
 WEB_DIR = Path(__file__).parent / "web"
 PAGE = WEB_DIR / "index.html"
 HISTORY_PAGE = WEB_DIR / "history.html"
+REACT_DIR = WEB_DIR / "app"  # built from ui/ with `npm run build`
+ASSET_NAME = re.compile(r"^/app/assets/([A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.(js|css))$")
+MISMATCH_AFTER_S = 3.0  # the PCB reports once a second; ignore disagreements while changing
 EVIDENCE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jpg$")
 HISTORY_ID = re.compile(r"^/api/history/(\d+)$")
 MAX_BODY_BYTES = 262_144  # 256 KiB, enough for bulk board ID registration
@@ -66,6 +70,7 @@ class App:
         evidence: EvidenceLog,
         runs_dir: Path,
         db_path: Path | None = None,
+        pcb: PcbLink | None = None,
     ) -> None:
         self.cfg, self.state, self.capture = cfg, state, capture
         self.evidence, self.runs_dir = evidence, runs_dir
@@ -76,6 +81,10 @@ class App:
         self._unassigned_run_id: int | None = None
         self.lock = threading.Lock()
         self.stage_order = stage_names(seq)
+        self.seq, self.pcb = seq, pcb
+        self.run_uid = ""  # board id reported by a real PCB during the current run
+        self.mismatch_since: dict[str, float] = {}
+        self.fake_stage = "all_sensors_off"
         self.tester = AutoTester(
             seq, cfg.variant, on_finish=self.save_run, save_image=self.save_image,
             stable_frames=cfg.stable_frames,
@@ -108,9 +117,51 @@ class App:
             raise DatabaseError(self.db_error or "Database unavailable")
         return db
 
+    # ---- the PCB's own data ----
+    def start_pcb(self, stop: threading.Event) -> None:
+        if self.pcb is None:
+            return
+        link = self.pcb
+        if link.simulated:
+            thread = threading.Thread(target=run_fake, args=(link, self.fake_state, stop), daemon=True)
+        else:
+            thread = threading.Thread(target=read_serial, args=(link, link.source, stop), daemon=True)
+        thread.start()
+
+    def fake_state(self) -> tuple[str, list[str]]:
+        """The simulated PCB follows whichever stage the camera currently recognises."""
+        with self.lock:
+            if self.tester.phase == "waiting":
+                self.fake_stage = "all_sensors_off"
+            else:
+                self.fake_stage = self.tester.current or self.fake_stage
+        return self.fake_stage, list(stage_expected(self.seq, self.fake_stage))
+
+    def pcb_status(self) -> dict[str, Any] | None:
+        if self.pcb is None:
+            return None
+        data = self.pcb.snapshot()
+        with self.lock:
+            seen = self.tester.seen
+        found: list[dict[str, str]] = []
+        if data["state"] == "ok" and seen is not None:
+            skip = set(chase_order(self.seq)) | set(self.seq.get("ignore_in_stage_checks", []))
+            found = compare_leds(set(data["driven"]), seen, skip)
+        now = time.monotonic()
+        keys = {m["led"] + m["problem"] for m in found}
+        self.mismatch_since = {k: self.mismatch_since.get(k, now) for k in keys}
+        data["mismatches"] = [
+            m for m in found if now - self.mismatch_since[m["led"] + m["problem"]] >= MISMATCH_AFTER_S
+        ]
+        return data
+
     # ---- following the board ----
     def pump(self) -> None:
         """Hand every new camera frame to the tester."""
+        if self.pcb is not None and not self.pcb.simulated and self.tester.phase == "testing":
+            ident = self.pcb.snapshot()["id"]
+            if ident:
+                self.run_uid = ident["uid"]
         with self.state.cv:
             new = [(ts, p) for ts, p in self.state.frames if ts > self.fed_until]
         with self.lock:
@@ -142,6 +193,9 @@ class App:
     def save_run(self, run: dict[str, Any]) -> None:
         safe = re.sub(r"[^A-Za-z0-9_-]", "", run["serial"]) or "board"
         name = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"_{safe}.json"
+        if not run.get("serial") and self.run_uid:
+            run["serial"] = normalize_board_uid(self.run_uid)
+        self.run_uid = ""
         run["file"] = name
         (self.runs_dir / name).write_text(json.dumps(run, indent=2), encoding="utf-8")
 
@@ -192,6 +246,7 @@ class App:
             "leds": leds,
             "steps": self.steps,
             "auto": auto,
+            "pcb": self.pcb_status(),
             "can_attach_serial": can_attach,
             "db_error": db_error,
         }
@@ -322,6 +377,7 @@ class App:
             self.tester.reset()
             self.tester.serial = ""
             self.tester.last_run = None
+            self.run_uid = ""
             self._unassigned_run_id = None
 
 
@@ -350,9 +406,6 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
             self._send(code, json.dumps(data).encode(), "application/json")
 
         def _read_json_body(self) -> tuple[dict[str, Any] | None, int | None, str | None]:
-            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
-            if ctype != "application/json":
-                return None, 415, "Content-Type must be application/json"
             raw_len = self.headers.get("Content-Length")
             try:
                 length = int(raw_len) if raw_len is not None else 0
@@ -362,7 +415,11 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
                 return None, 400, "invalid Content-Length"
             if length > MAX_BODY_BYTES:
                 return None, 413, f"request body too large (max {MAX_BODY_BYTES} bytes)"
+            # Read the body before refusing it, or closing the socket can reset the connection.
             raw = self.rfile.read(length) if length else b"{}"
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                return None, 415, "Content-Type must be application/json"
             try:
                 data = json.loads(raw or b"{}")
             except ValueError:
@@ -381,6 +438,13 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
             try:
                 if path in ("/", "/index.html"):
                     self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                elif path in ("/app", "/app/") and (REACT_DIR / "index.html").is_file():
+                    self._send(200, (REACT_DIR / "index.html").read_bytes(),
+                               "text/html; charset=utf-8")
+                elif (asset := ASSET_NAME.match(path)) and (REACT_DIR / "assets" / asset[1]).is_file():
+                    kind = "text/javascript" if asset[1].endswith(".js") else "text/css"
+                    self._send(200, (REACT_DIR / "assets" / asset[1]).read_bytes(),
+                               f"{kind}; charset=utf-8")
                 elif path in ("/history", "/history.html"):
                     self._send(200, HISTORY_PAGE.read_bytes(), "text/html; charset=utf-8")
                 elif path == "/api/status":
@@ -475,7 +539,10 @@ def run_app(
     server = ThreadingHTTPServer((host, port), make_handler(app, stop))
     server.daemon_threads = True
     threading.Thread(target=app.monitor, args=(stop,), daemon=True).start()
+    app.start_pcb(stop)
     url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}"
+    if (REACT_DIR / "index.html").is_file():
+        url += "/app/"
     print(f"FCT vision app running at {url}   (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

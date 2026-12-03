@@ -98,6 +98,24 @@ python tools/build_wlc_variant.py recordings/fit.mp4 variants/wlc_live
 and the green colour limit (`core_ring.green_dg_max` 30) across re-fits. `sequence.json` lists
 `ignore_in_stage_checks` (LED16 until its role is confirmed).
 
+## React page and PCB data
+
+The live page at http://localhost:8000/app/ is a React app (source in `ui/`, built copy in
+`vision/web/app/`, so Node.js is not needed to run it). It shows the camera, the stage checklist,
+the target PCB's own status lines (`docs/pcb_uart.md`) and where the PCB and the camera disagree
+about an LED. The old page is still at `/`.
+
+```powershell
+python -m vision app --variant-dir variants/wlc_live --pcb fake   # simulated PCB data
+python -m vision app --variant-dir variants/wlc_live --pcb COM7   # real UART, 9600 8N1
+```
+
+PCB data is display only; it does not change PASS / FAIL yet. The simulated board follows the
+camera, so it proves nothing. With a real port, raw lines are logged to `data/pcb_<date>.log`, and
+the PCB's own ID is used for history when none was typed.
+
+After editing `ui/src`, rebuild with `npm install` then `npm run build` inside `ui/`.
+
 ## Board history and backup
 
 Every finished run is saved to both `runs/<time>_<serial>.json` and the SQLite database

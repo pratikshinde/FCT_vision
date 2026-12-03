@@ -19,6 +19,7 @@ from .config import VisionConfig, load_config
 from .detect import draw_overlay, load_templates, observe
 from .evidence import EvidenceLog
 from .lab import LabSession, serial_transport
+from .pcb import PcbLink
 from .service import VisionService, compute_revision, serve
 from .sources import VideoSource
 from .stages import SequenceError, chase_order, load_sequence, stage_names
@@ -260,7 +261,13 @@ def cmd_app(args: argparse.Namespace) -> None:
     except SequenceError as exc:
         raise SystemExit(str(exc)) from exc
     capture.start()
-    app = App(cfg, state, capture, seq, service.evidence, Path(args.runs), db_path=Path(args.db))
+    db_path = Path(args.db)
+    pcb = None
+    if args.pcb:
+        simulated = args.pcb.lower() == "fake"
+        source = "simulated" if simulated else args.pcb
+        pcb = PcbLink(source, simulated, db_path.parent, baud=args.pcb_baud)
+    app = App(cfg, state, capture, seq, service.evidence, Path(args.runs), db_path=db_path, pcb=pcb)
     try:
         run_app(app, args.host, args.port, not args.no_browser)
     finally:
@@ -384,6 +391,8 @@ def main() -> None:
         if name == "app":
             p.add_argument("--runs", default="runs", help="folder for saved run results")
             p.add_argument("--db", default="data/fct.db", help="SQLite history database file")
+            p.add_argument("--pcb", default="", help="PCB status data: a COM port, or 'fake'")
+            p.add_argument("--pcb-baud", type=int, default=9600, help="115200 through the ESP32 station")
             p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from the phone too")
             p.add_argument("--port", type=int, default=8000)
             p.add_argument("--no-browser", action="store_true")

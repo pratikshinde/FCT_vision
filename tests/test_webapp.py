@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from vision.camera import CameraState
 from vision.evidence import EvidenceLog
+from vision.pcb import PcbLink, fake_stat, make_frame
 from vision.synth import synthetic_config
 from vision.webapp import App, make_handler
 
@@ -19,7 +20,7 @@ SEQ = {
 }
 
 
-def make_app(tmp_path, db_path=None):
+def make_app(tmp_path, db_path=None, pcb=None):
     cfg = synthetic_config()
     capture = SimpleNamespace(last_observation=None, error=None)
     return App(
@@ -30,6 +31,7 @@ def make_app(tmp_path, db_path=None):
         EvidenceLog(tmp_path / "ev"),
         tmp_path / "runs",
         db_path=db_path or (tmp_path / "data" / "fct.db"),
+        pcb=pcb,
     )
 
 
@@ -203,3 +205,35 @@ def test_id_scanned_after_removal_goes_to_the_next_board(tmp_path):
     assert not app.status()["can_attach_serial"]
     result = app.set_serial("next-board")
     assert result["attached_run_id"] is None and app.tester.serial == "NEXT-BOARD"
+
+
+def finish_run_with_pcb(tmp_path, simulated):
+    link = PcbLink("test", simulated)
+    app = make_app(tmp_path, pcb=link)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    link.feed(make_frame("ID,WLC,1.0,ABC123"))
+    link.feed(fake_stat(1, "all_sensors_off", ["LED1"]))
+    feed(app, 4.0, {"LED1": "red"}, 1)
+    feed(app, 10.0, None, 6)
+    return app
+
+
+def test_real_pcb_id_is_used_when_none_was_typed(tmp_path):
+    assert finish_run_with_pcb(tmp_path, False).list_history()[0]["board_uid"] == "ABC123"
+
+
+def test_simulated_pcb_id_never_reaches_history(tmp_path):
+    assert finish_run_with_pcb(tmp_path, True).list_history()[0]["board_uid"] is None
+
+
+def test_pcb_disagreement_is_reported_after_a_delay(tmp_path, monkeypatch):
+    link = PcbLink("test", False)
+    app = make_app(tmp_path, pcb=link)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    clock = [100.0]
+    monkeypatch.setattr("time.monotonic", lambda: clock[0])
+    link.feed(fake_stat(1, "all_sensors_off", ["LED5"]))
+    assert app.status()["pcb"]["mismatches"] == []
+    clock[0] += 4
+    link.feed(fake_stat(2, "all_sensors_off", ["LED5"]))
+    assert [m["led"] for m in app.status()["pcb"]["mismatches"]] == ["LED5", "LED1"]  # PCB-only first, then camera-only
