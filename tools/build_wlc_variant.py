@@ -37,6 +37,11 @@ def homography(frame):
     sift = cv2.SIFT_create(8000)
     k1, d1 = sift.detectAndCompute(cv2.cvtColor(STILL, cv2.COLOR_BGR2GRAY), None)
     k2, d2 = sift.detectAndCompute(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), None)
+    if frame.mean() < 8 or d2 is None or len(k2) < 60:
+        raise SystemExit(
+            "The recording has no usable picture (black or blank). Check that the Iriun window "
+            "shows the board, close other programs using the camera, then record again."
+        )
     good = [a for a, b in cv2.BFMatcher().knnMatch(d1, d2, k=2) if a.distance < 0.75 * b.distance]
     src = np.float32([k1[g.queryIdx].pt for g in good])
     dst = np.float32([k2[g.trainIdx].pt for g in good])
