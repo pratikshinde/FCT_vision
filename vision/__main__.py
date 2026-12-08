@@ -13,6 +13,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from .alignment import BoardTracker
 from .camera import CameraState, CaptureThread, open_camera, stable_events
 from .checks import flow_check, format_result, stage_check
 from .config import VisionConfig, load_config
@@ -169,13 +170,14 @@ def cmd_record(args: argparse.Namespace) -> None:
         cv2.destroyAllWindows()
 
 
-def build_service(args: argparse.Namespace, headless_state: bool = False) -> tuple[Any, ...]:
+def build_service(args: argparse.Namespace, *, track_board: bool = False) -> tuple[Any, ...]:
     directory = Path(args.variant_dir)
     cfg, config_bytes, reference, reference_bytes = load_variant(directory, need_reference=True)
     assert reference is not None
     templates = load_templates(reference, cfg)
     state = CameraState(cfg)
-    capture = CaptureThread(open_source(args, cfg), cfg, templates, state)
+    tracker = BoardTracker(reference, cfg, templates) if track_board else None
+    capture = CaptureThread(open_source(args, cfg), cfg, templates, state, tracker=tracker)
     revision = compute_revision(config_bytes, reference_bytes)
     service = VisionService(cfg, state, revision, EvidenceLog(Path(args.evidence)))
     return cfg, state, capture, service
@@ -255,7 +257,7 @@ def cmd_app(args: argparse.Namespace) -> None:
     """The local web app: live view, guided stage-by-stage test, saved results."""
     from .webapp import App, run_app
 
-    cfg, state, capture, service = build_service(args)
+    cfg, state, capture, service = build_service(args, track_board=True)
     try:
         seq = load_sequence(Path(args.variant_dir) / "sequence.json")
     except SequenceError as exc:
@@ -391,8 +393,8 @@ def main() -> None:
         if name == "app":
             p.add_argument("--runs", default="runs", help="folder for saved run results")
             p.add_argument("--db", default="data/fct.db", help="SQLite history database file")
-            p.add_argument("--pcb", default="", help="PCB status data: a COM port, or 'fake'")
-            p.add_argument("--pcb-baud", type=int, default=9600, help="115200 through the ESP32 station")
+            p.add_argument("--pcb", default="", help="PCB data: a COM port, socket://STATION_IP:3333, or 'fake'")
+            p.add_argument("--pcb-baud", type=int, default=115200, help="serial speed of the --pcb port")
             p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from the phone too")
             p.add_argument("--port", type=int, default=8000)
             p.add_argument("--no-browser", action="store_true")

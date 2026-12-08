@@ -1,6 +1,6 @@
 {
   "variant": "WLC",
-  "camera": 2,
+  "camera": 1,
   "port": "COM5",
   "width": 1280,
   "height": 720,
@@ -13,14 +13,14 @@
   "landmark_score": 0.65,
   "landmarks": [
     [
-      225,
-      48,
+      318,
+      68,
       40,
       40
     ],
     [
-      1035,
-      375,
+      1103,
+      380,
       40,
       40
     ]
@@ -28,8 +28,8 @@
   "leds": {
     "LED12": {
       "roi": [
-        223,
-        467,
+        304,
+        470,
         30,
         30
       ],
@@ -37,12 +37,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED13": {
       "roi": [
-        226,
         312,
+        316,
         30,
         30
       ],
@@ -50,12 +50,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED11": {
       "roi": [
-        304,
-        586,
+        383,
+        591,
         30,
         30
       ],
@@ -63,12 +63,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED14": {
       "roi": [
-        337,
-        314,
+        419,
+        319,
         30,
         30
       ],
@@ -76,12 +76,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED15": {
       "roi": [
-        462,
-        313,
+        543,
+        318,
         30,
         30
       ],
@@ -89,12 +89,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED16": {
       "roi": [
-        531,
-        315,
+        611,
+        321,
         30,
         30
       ],
@@ -102,12 +102,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED10": {
       "roi": [
-        485,
-        590,
+        563,
+        594,
         30,
         30
       ],
@@ -115,12 +115,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED2": {
       "roi": [
-        674,
-        577,
+        754,
+        580,
         30,
         30
       ],
@@ -128,12 +128,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED8": {
       "roi": [
-        676,
-        499,
+        755,
+        503,
         30,
         30
       ],
@@ -141,12 +141,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED5": {
       "roi": [
-        757,
-        526,
+        834,
+        531,
         30,
         30
       ],
@@ -154,12 +154,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED7": {
       "roi": [
-        817,
-        427,
+        892,
+        433,
         30,
         30
       ],
@@ -167,12 +167,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED4": {
       "roi": [
-        880,
-        524,
+        957,
+        528,
         30,
         30
       ],
@@ -180,12 +180,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED6": {
       "roi": [
-        961,
-        432,
+        1034,
+        438,
         30,
         30
       ],
@@ -193,12 +193,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED20": {
       "roi": [
-        996,
-        518,
+        1073,
+        521,
         30,
         30
       ],
@@ -206,12 +206,12 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     },
     "LED3": {
       "roi": [
-        1025,
-        525,
+        1109,
+        533,
         30,
         30
       ],
@@ -219,7 +219,7 @@
       "s_min": 70,
       "on_px": 25,
       "colour_fraction": 0.6,
-      "mode": "core_ring"
+      "mode": "glow"
     }
   },
   "hue_ranges": {

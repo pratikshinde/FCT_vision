@@ -6,6 +6,7 @@ The phone only supplies the picture. Standard library only (http.server), no ext
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -27,7 +28,7 @@ from .db import HistoryDB, normalize_board_uid
 from .detect import draw_overlay
 from .evidence import EvidenceLog
 from .pcb import PcbLink, compare_leds, read_serial, run_fake
-from .stages import chase_order, stage_expected, stage_names
+from .stages import chase_order, stage_names
 
 WEB_DIR = Path(__file__).parent / "web"
 PAGE = WEB_DIR / "index.html"
@@ -35,6 +36,7 @@ HISTORY_PAGE = WEB_DIR / "history.html"
 REACT_DIR = WEB_DIR / "app"  # built from ui/ with `npm run build`
 ASSET_NAME = re.compile(r"^/app/assets/([A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.(js|css))$")
 MISMATCH_AFTER_S = 3.0  # the PCB reports once a second; ignore disagreements while changing
+COMMAND_WAIT_S = 5.0  # a start or stop the station has not confirmed by then is forgotten
 EVIDENCE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jpg$")
 HISTORY_ID = re.compile(r"^/api/history/(\d+)$")
 MAX_BODY_BYTES = 262_144  # 256 KiB, enough for bulk board ID registration
@@ -90,6 +92,9 @@ class App:
             stable_frames=cfg.stable_frames,
         )
         self.fed_until = 0.0
+        self.seen_run = 0  # the camera run for which the station test was already dealt with
+        self.command: tuple[str, float] | None = None  # "start"/"stop" sent, not yet confirmed
+        self.auto_hold = False  # the operator stopped the test: wait for Reset
         self.roles = {
             name: info.get("role_proposed", "")
             for name, info in seq.get("led_map", {}).get("fitted", {}).items()
@@ -128,14 +133,68 @@ class App:
             thread = threading.Thread(target=read_serial, args=(link, link.source, stop), daemon=True)
         thread.start()
 
-    def fake_state(self) -> tuple[str, list[str]]:
+    def _station_blocker(self) -> str | None:
+        """Why the station cannot be told to start or stop, or None."""
+        if self.pcb is None or self.pcb.simulated:
+            return "No station is connected. Start the app with --pcb COMx."
+        if "://" in self.pcb.source and not os.environ.get("FCT_STATION_PASSWORD"):
+            return "Set FCT_STATION_PASSWORD before starting the app to control a network station."
+        if self.pcb.snapshot()["state"] != "ok":
+            return "No PCB data is arriving, so the sensor test was not started."
+        return None
+
+    def _send(self, kind: str) -> None:
+        """The station has one command that starts or stops; ``kind`` is what we expect of it."""
+        assert self.pcb is not None
+        self.command = (kind, time.monotonic())
+        self.pcb.test_request.set()
+
+    def station_test(self) -> str | None:
+        """Start (or stop) the sensor sequence on the ESP32 station; returns why it cannot."""
+        problem = self._station_blocker()
+        if problem:
+            return problem
+        assert self.pcb is not None
+        stopping = self.pcb.station_running()
+        self.reset()
+        self.auto_hold = stopping
+        self._send("stop" if stopping else "start")
+        return None
+
+    def new_board(self) -> None:
+        """Reset button: forget the board, stop a running sensor test, start afresh."""
+        self.reset()
+        self.auto_hold = False
+        if self._station_blocker() is None and self.pcb is not None and self.pcb.station_running():
+            self._send("stop")
+
+    def auto_start(self) -> None:
+        """Start the station's sensor test once for every run the camera begins."""
+        if self.tester.phase != "testing" or self.tester.runs == self.seen_run:
+            return
+        if self._station_blocker() is not None or self.pcb is None:
+            return  # try again on the next frame
+        running = self.pcb.station_running()
+        if self.command is not None:
+            kind, sent = self.command
+            confirmed = running == (kind == "start")
+            if confirmed or time.monotonic() - sent > COMMAND_WAIT_S:
+                self.command = None
+            elif kind == "stop":
+                return  # start only after the old test has stopped
+        starting = self.command is not None and self.command[0] == "start"
+        self.seen_run = self.tester.runs
+        if not (running or starting or self.auto_hold):
+            self._send("start")
+
+    def fake_state(self) -> str:
         """The simulated PCB follows whichever stage the camera currently recognises."""
         with self.lock:
             if self.tester.phase == "waiting":
                 self.fake_stage = "all_sensors_off"
             else:
                 self.fake_stage = self.tester.current or self.fake_stage
-        return self.fake_stage, list(stage_expected(self.seq, self.fake_stage))
+        return self.fake_stage
 
     def pcb_status(self) -> dict[str, Any] | None:
         if self.pcb is None:
@@ -144,9 +203,15 @@ class App:
         with self.lock:
             seen = self.tester.seen
         found: list[dict[str, str]] = []
-        if data["state"] == "ok" and seen is not None:
+        # Which PCB LED each firmware signal drives. Unlisted LEDs are not compared.
+        led_map: dict[str, str] = self.seq.get("pcb_led_map", {})
+        signals = data["text"]["signals"] if data["text"] else []
+        data["driven"] = sorted(led_map[s] for s in signals if s in led_map)
+        data["mapped"] = sorted(set(led_map.values()))
+        if data["state"] == "ok" and seen is not None and led_map:
             skip = set(chase_order(self.seq)) | set(self.seq.get("ignore_in_stage_checks", []))
-            found = compare_leds(set(data["driven"]), seen, skip)
+            known = {name: colour for name, colour in seen.items() if name in led_map.values()}
+            found = compare_leds(set(data["driven"]), known, skip)
         now = time.monotonic()
         keys = {m["led"] + m["problem"] for m in found}
         self.mismatch_since = {k: self.mismatch_since.get(k, now) for k in keys}
@@ -171,6 +236,7 @@ class App:
                     self._unassigned_run_id = None
                 self.fed_until = ts
             self.state.summary = self.headline()
+        self.auto_start()
 
     def monitor(self, stop: threading.Event) -> None:
         while not stop.wait(0.2):
@@ -447,6 +513,14 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
                                f"{kind}; charset=utf-8")
                 elif path in ("/history", "/history.html"):
                     self._send(200, HISTORY_PAGE.read_bytes(), "text/html; charset=utf-8")
+                elif path == "/api/station/password":
+                    host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+                    if self.client_address[0] != "127.0.0.1" or host not in ("localhost", "127.0.0.1"):
+                        self._json({"error": "only available on this computer"}, 403)
+                    elif app.pcb is None or app.pcb.station_password is None:
+                        self._json({"error": "the station has not reported a password"}, 404)
+                    else:
+                        self._json({"password": app.pcb.station_password})
                 elif path == "/api/status":
                     self._json(app.status())
                 elif path == "/api/runs":
@@ -494,8 +568,14 @@ def make_handler(app: App, stop: threading.Event) -> type[BaseHTTPRequestHandler
                 if path == "/api/serial":
                     self._json(app.set_serial(str(body.get("serial", ""))))
                 elif path == "/api/reset":
-                    app.reset()
+                    app.new_board()
                     self._json({"ok": True})
+                elif path == "/api/station/test":
+                    problem = app.station_test()
+                    if problem:
+                        self._json({"error": problem}, 409)
+                    else:
+                        self._json({"ok": True})
                 elif path == "/api/boards":
                     ids = body.get("ids")
                     if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):

@@ -103,6 +103,23 @@ def test_a_wrong_pattern_is_judged_once_and_can_be_corrected():
     assert bench.verdicts()["sump_25"] is True
 
 
+def test_listed_stage_passes_when_its_led_lights_only_with_the_next_one():
+    bench = Bench()
+    bench.tester.late_pass = {"sump_25"}
+    bench.hold(OFF, 3)
+    bench.hold(S50, 4)
+    result = bench.tester.results["sump_25"]
+    assert result["ok"] is True and result["note"] == "lit only together with sump_50"
+
+
+def test_listed_stage_still_fails_when_its_led_never_lights():
+    bench = Bench()
+    bench.tester.late_pass = {"sump_25"}
+    bench.hold(OFF, 3)
+    bench.hold({"LED4": "green", "LED2": "red"}, 8)  # the 25% LED stays dark
+    assert bench.tester.results["sump_25"]["ok"] is False
+
+
 def test_short_dropout_is_still_steady():
     frames = [{"LED2": "red"}] * 34 + [{}] * 11
     assert steady_pattern(frames, set()) == {"LED2": "red"}

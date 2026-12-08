@@ -107,7 +107,7 @@ about an LED. The old page is still at `/`.
 
 ```powershell
 python -m vision app --variant-dir variants/wlc_live --pcb fake   # simulated PCB data
-python -m vision app --variant-dir variants/wlc_live --pcb COM7   # real UART, 9600 8N1
+python -m vision app --variant-dir variants/wlc_live --pcb COM7   # real UART, 115200 8N1
 ```
 
 PCB data is display only; it does not change PASS / FAIL yet. The simulated board follows the

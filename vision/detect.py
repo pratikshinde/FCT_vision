@@ -6,9 +6,16 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from .config import CoreRingParams, Rect, VisionConfig
+from .config import GLOW_REACH, CoreRingParams, Rect, VisionConfig
 
 MIN_PATCH_STD = 4.0  # below this a landmark patch is blank, covered or unusable
+
+# "glow" mode, measured on the WLC board: a lit LED has many near-saturated pixels AND tints its
+# surroundings. An unlit white package can be as bright, but takes the tint of the green board.
+GLOW_CORE_RADIUS, GLOW_HALO_INNER, GLOW_HOT_LEVEL = 14, 8, 248
+RED_MIN_HOT, RED_MIN_TINT = 150, 5.0  # tint = median (red - green) of the halo
+GREEN_MIN_HOT, GREEN_MAX_TINT = 220, -75.0
+GREEN_MIN_GLOW = 220.0  # median green around a lit green LED (239+ measured, unlit up to 203)
 
 Pattern = dict[str, str]  # LED id -> colour name (lit LEDs only)
 
@@ -18,6 +25,7 @@ class Observation:
     pattern: Pattern | None  # None = invalid frame (board shifted, landmarks hidden)
     counts: dict[str, int] = field(default_factory=dict)  # bright-pixel count per LED
     landmark_scores: tuple[float, ...] = ()
+    realigned: bool = False
 
 
 def crop(image: np.ndarray, rect: Rect) -> np.ndarray:
@@ -76,6 +84,26 @@ def classify_core_ring(dr: float, dg: float, db: float, p: CoreRingParams) -> st
     return None
 
 
+def glow_features(frame: np.ndarray, centre: tuple[int, int]) -> tuple[int, float, float]:
+    """(near-saturated pixels at the LED, red-minus-green tint and green level around it)."""
+    cx, cy = centre
+    r = GLOW_REACH
+    window = frame[cy - r : cy + r + 1, cx - r : cx + r + 1].astype(np.float32)
+    yy, xx = np.mgrid[-r : r + 1, -r : r + 1]
+    dist = np.hypot(xx, yy)
+    hot = int((window[dist <= GLOW_CORE_RADIUS].max(axis=1) >= GLOW_HOT_LEVEL).sum())
+    halo = window[(dist > GLOW_HALO_INNER) & (dist <= r)]
+    return hot, float(np.median(halo[:, 2] - halo[:, 1])), float(np.median(halo[:, 1]))  # BGR
+
+
+def classify_glow(hot: int, tint: float, glow: float) -> str | None:
+    if hot >= RED_MIN_HOT and tint >= RED_MIN_TINT:
+        return "red"
+    if hot >= GREEN_MIN_HOT and tint <= GREEN_MAX_TINT and glow >= GREEN_MIN_GLOW:
+        return "green"
+    return None
+
+
 def observe(
     frame: np.ndarray, cfg: VisionConfig, templates: list[np.ndarray] | None = None
 ) -> Observation:
@@ -96,6 +124,14 @@ def observe(
     found: Pattern = {}
     counts: dict[str, int] = {}
     for name, led in cfg.leds.items():
+        if led.mode == "glow":
+            x, y, w, h = led.roi
+            hot, tint, glow = glow_features(frame, (x + w // 2, y + h // 2))
+            counts[name] = hot
+            colour_name = classify_glow(hot, tint, glow)
+            if colour_name:
+                found[name] = colour_name
+            continue
         if led.mode == "core_ring":
             x, y, w, h = led.roi
             dr, dg, db = core_ring_deltas(frame, (x + w // 2, y + h // 2), cfg.core_ring)
@@ -142,6 +178,8 @@ def draw_overlay(
         text = f"{name} {label} {counts.get(name, '-')}"
         cv2.putText(view, text, (x, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.35, colour, 1)
     if obs is not None and obs.pattern is None:
-        banner = "INVALID FRAME: board shifted or landmarks hidden"
+        banner = "INVALID FRAME: board outside view or landmarks hidden"
+    elif obs is not None and obs.realigned:
+        banner = f"BOARD TRACKED | {banner}"
     cv2.putText(view, banner, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     return view

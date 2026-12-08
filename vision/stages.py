@@ -77,6 +77,16 @@ def compare_stage(
     return not problems, problems
 
 
+def lit_includes(observed: dict[str, str], expected: dict[str, str]) -> bool:
+    """True when every expected LED is lit in its colour, whatever else is lit too."""
+    pair = set(INDISTINGUISHABLE)
+    pair_colours = {c for n, c in observed.items() if n in pair}
+    return bool(expected) and all(
+        colour in pair_colours if name in pair else observed.get(name) == colour
+        for name, colour in expected.items()
+    )
+
+
 def flow_verdict(events: list[dict[str, Any]], order: list[str]) -> tuple[bool, list[str], list[str]]:
     """Judge a recorded chase.
 

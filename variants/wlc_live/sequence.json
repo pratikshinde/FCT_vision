@@ -130,6 +130,9 @@
       "LED9"
     ]
   },
+  "pass_if_lit_later": [
+    "sump_25"
+  ],
   "ignore_in_stage_checks": [
     "LED16"
   ],

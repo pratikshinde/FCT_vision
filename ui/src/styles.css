@@ -37,6 +37,7 @@ button.secondary { background:transparent; color:var(--accent); }
 .stages li.next { background:var(--warnbg); border-radius:8px; }
 .stage-name { display:flex; justify-content:space-between; text-transform:capitalize; font-weight:600; }
 .problem { color:var(--bad); font-size:13px; }
+.note { color:var(--muted); font-size:13px; }
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; margin:10px 0; }
 .tile { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
 .tile-label { color:var(--muted); font-size:12px; }

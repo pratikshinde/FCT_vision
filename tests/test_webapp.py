@@ -212,7 +212,7 @@ def finish_run_with_pcb(tmp_path, simulated):
     app = make_app(tmp_path, pcb=link)
     feed(app, 1.0, {"LED1": "red"}, 3)
     link.feed(make_frame("ID,WLC,1.0,ABC123"))
-    link.feed(fake_stat(1, "all_sensors_off", ["LED1"]))
+    link.feed(fake_stat(1, "all_sensors_off"))
     feed(app, 4.0, {"LED1": "red"}, 1)
     feed(app, 10.0, None, 6)
     return app
@@ -230,10 +230,88 @@ def test_pcb_disagreement_is_reported_after_a_delay(tmp_path, monkeypatch):
     link = PcbLink("test", False)
     app = make_app(tmp_path, pcb=link)
     feed(app, 1.0, {"LED1": "red"}, 3)
+    app.seq = {**app.seq, "pcb_led_map": {"L_SUMP_25": "LED5", "L_SUMP_50": "LED1"}}
     clock = [100.0]
     monkeypatch.setattr("time.monotonic", lambda: clock[0])
-    link.feed(fake_stat(1, "all_sensors_off", ["LED5"]))
+    link.feed(fake_stat(1, "sump_25"))
     assert app.status()["pcb"]["mismatches"] == []
     clock[0] += 4
-    link.feed(fake_stat(2, "all_sensors_off", ["LED5"]))
+    link.feed(fake_stat(2, "sump_25"))
     assert [m["led"] for m in app.status()["pcb"]["mismatches"]] == ["LED5", "LED1"]  # PCB-only first, then camera-only
+
+
+def test_pcb_leds_are_not_compared_without_a_map(tmp_path, monkeypatch):
+    link = PcbLink("test", False)
+    app = make_app(tmp_path, pcb=link)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    clock = [100.0]
+    monkeypatch.setattr("time.monotonic", lambda: clock[0])
+    link.feed(fake_stat(1, "sump_25"))
+    app.status()
+    clock[0] += 4
+    link.feed(fake_stat(2, "sump_25"))
+    status = app.status()["pcb"]
+    assert status["mismatches"] == [] and status["driven"] == [] and status["mapped"] == []
+
+
+def test_station_password_is_only_given_to_this_computer(tmp_path):
+    link = PcbLink("test", False)
+    link.feed("# station password examplekey")
+    with serve_app(make_app(tmp_path, pcb=link)) as port:
+        status, _, body = http_req(port, "GET", "/api/station/password")
+        assert status == 200 and json.loads(body)["password"] == "examplekey"
+        status, _, body = http_req(port, "GET", "/api/station/password",
+                                   headers={"Host": "attacker.example"})
+        assert status == 403 and b"examplekey" not in body
+
+
+def station_app(tmp_path):
+    link = PcbLink("COM_TEST", False)
+    link.feed(fake_stat(1, "all_sensors_off"))
+    return make_app(tmp_path, pcb=link), link
+
+
+def sent(link):
+    """True if a start/stop line was requested since the last call."""
+    asked = link.test_request.is_set()
+    link.test_request.clear()
+    return asked
+
+
+def test_sensor_test_starts_itself_once_when_the_board_is_seen(tmp_path):
+    app, link = station_app(tmp_path)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    assert app.tester.phase == "testing" and sent(link)
+    link.feed("# test start")
+    feed(app, 4.0, {"LED1": "red"}, 2)
+    assert not sent(link)
+
+
+def test_reset_stops_a_running_test_then_starts_a_new_one(tmp_path):
+    app, link = station_app(tmp_path)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    sent(link)
+    link.feed("# test start")
+    app.new_board()
+    assert sent(link)  # stop
+    feed(app, 10.0, {"LED1": "red"}, 3)
+    assert not sent(link)  # not before the station confirms the stop
+    link.feed("# test stopped, all sensors off")
+    feed(app, 14.0, {"LED1": "red"}, 1)
+    assert sent(link)  # start
+
+
+def test_stop_button_is_not_undone_by_the_auto_start(tmp_path):
+    app, link = station_app(tmp_path)
+    link.feed("# test start")
+    assert app.station_test() is None and sent(link)  # stop
+    link.feed("# test stopped, all sensors off")
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    assert app.tester.phase == "testing" and not sent(link)
+
+
+def test_start_button_sends_only_one_command(tmp_path):
+    app, link = station_app(tmp_path)
+    assert app.station_test() is None and sent(link)
+    feed(app, 1.0, {"LED1": "red"}, 3)
+    assert not sent(link)

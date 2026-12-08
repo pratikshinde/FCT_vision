@@ -33,7 +33,8 @@ class CoreRingParams:
     red_dr_max: float = 100.0  # ... while R is already saturated in the ring
 
 
-LED_MODES = ("hsv", "core_ring")
+LED_MODES = ("hsv", "core_ring", "glow")
+GLOW_REACH = 22  # "glow" mode looks this far from the LED centre
 
 
 @dataclass(frozen=True)
@@ -154,6 +155,11 @@ def validate(cfg: VisionConfig) -> None:
             cx, cy, reach = x + w // 2, y + h // 2, cfg.core_ring.ring_outer
             if cx - reach < 0 or cy - reach < 0 or cx + reach >= cfg.width or cy + reach >= cfg.height:
                 raise ConfigError(f"{name}: the glow ring does not fit inside the frame")
+        if led.mode == "glow":
+            x, y, w, h = led.roi
+            cx, cy = x + w // 2, y + h // 2
+            if not (GLOW_REACH <= cx < cfg.width - GLOW_REACH and GLOW_REACH <= cy < cfg.height - GLOW_REACH):
+                raise ConfigError(f"{name}: too close to the picture edge for glow mode")
     ring = cfg.core_ring
     if not 0 < ring.core_radius < ring.ring_inner < ring.ring_outer:
         raise ConfigError("core_ring radii must satisfy 0 < core_radius < ring_inner < ring_outer")

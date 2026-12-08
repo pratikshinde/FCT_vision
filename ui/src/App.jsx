@@ -76,6 +76,7 @@ function Stages({ s }) {
               {r ? <Pill kind={r.ok ? 'ok' : 'bad'}>{r.ok ? 'PASS' : 'FAIL'}</Pill>
                  : next ? <Pill kind="warn">next</Pill> : <Pill kind="">-</Pill>}
             </div>
+            {r?.ok && r.note && <div className="note">{r.note}</div>}
             {r && !r.ok && (
               <div className="problem">
                 {r.problems.join('; ')}{' '}
@@ -109,6 +110,11 @@ function Flag({ label, value, on = 'ON', off = 'OFF' }) {
 }
 
 function Pcb({ pcb }) {
+  const [note, setNote] = useState('');
+  async function startTest() {
+    const response = await post('/api/station/test');
+    setNote(response.ok ? 'Sent. If no "# test start" appears in Raw lines, over USB the PCB TX wire must be on GPIO18.' : (await response.json()).error);
+  }
   if (!pcb) {
     return (
       <section className="card">
@@ -128,19 +134,36 @@ function Pcb({ pcb }) {
       </div>
       {pcb.simulated && <div className="notice">SIMULATED DATA. It follows the camera and proves nothing about the board.</div>}
       {pcb.error && <div className="problem">{pcb.error}</div>}
+      {!pcb.simulated && (
+        <p>
+          <button type="button" onClick={startTest} disabled={pcb.state !== 'ok'}>Start / stop sensor test</button>
+          <span className="muted"> {note}</span>
+        </p>
+      )}
+      {pcb.station && (
+        <p className="muted">
+          Station Wi-Fi: {pcb.station.ip ? `connected, ${pcb.station.ip}` : 'not connected'}
+          {pcb.station.ap && <><br />Own access point: {pcb.station.ap}, setup page http://{pcb.station.ap_ip}/</>}
+        </p>
+      )}
       <div className="tiles">
         <Level label="Sump" value={d?.sump} />
         <Level label="Overhead tank" value={d?.tank} />
         <Flag label="Motor" value={d?.motor} />
-        <Flag label="Relay" value={d?.relay} />
         <Flag label="Water flow" value={d?.flow} on="YES" off="NO" />
         <Flag label="Switch" value={d?.sw} on="PRESSED" off="OPEN" />
-        <Flag label="Relay feedback" value={d?.fb} />
         <div className="tile">
-          <div className="tile-label">Fault flags</div>
+          <div className="tile-label">Faults</div>
           <div className="tile-value">{d ? (d.fault ? `0x${d.fault.toString(16)}` : 'none') : '-'}</div>
         </div>
       </div>
+      <p className="muted">
+        State: {pcb.text?.state ?? '-'}
+        <br />Wet sensors: {pcb.text ? pcb.text.sensors.join(', ') || 'none' : '-'}
+        <br />Relay outputs: {pcb.text ? pcb.text.relays.join(', ') || 'none' : '-'}
+        <br />LED signals on: {pcb.text ? pcb.text.signals.join(', ') || 'none' : '-'}
+        {pcb.text?.faults.length > 0 && <><br />Fault detail: {pcb.text.faults.join(', ')}</>}
+      </p>
       <p className="muted">
         Board ID: {pcb.id?.uid ?? '-'} {pcb.id ? `(${pcb.id.variant}, firmware ${pcb.id.fw})` : ''}
         <br />Source: {pcb.source}{pcb.age_s != null ? `, last line ${pcb.age_s}s ago` : ''}, rejected lines: {pcb.bad_lines}
@@ -169,7 +192,7 @@ function Leds({ leds, pcb }) {
             <tr key={led.name}>
               <td><span className={`dot ${led.state}`} />{led.name}</td>
               <td>{led.state}</td>
-              <td>{live ? (driven.has(led.name) ? 'on' : 'off') : '-'}</td>
+              <td>{live && pcb.mapped.includes(led.name) ? (driven.has(led.name) ? 'on' : 'off') : '-'}</td>
               <td className="muted">{led.role}</td>
             </tr>
           ))}

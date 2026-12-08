@@ -11,6 +11,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from .alignment import BoardTracker
 from .config import VisionConfig
 from .detect import Observation, Pattern, frame_ok, observe
 
@@ -135,9 +136,11 @@ class CaptureThread(threading.Thread):
         cfg: VisionConfig,
         templates: list[np.ndarray] | None,
         state: CameraState,
+        tracker: BoardTracker | None = None,
     ) -> None:
         super().__init__(daemon=True)
         self.cap, self.cfg, self.templates, self.state = cap, cfg, templates, state
+        self.tracker = tracker
         self.stop_event = threading.Event()
         self.error: str | None = None
         self.last_observation: Observation | None = None
@@ -149,6 +152,9 @@ class CaptureThread(threading.Thread):
             if not ok or not frame_ok(frame, self.cfg):
                 self.error = "Camera read failed or delivered an unexpected frame size"
                 return
-            obs = observe(frame, self.cfg, self.templates)
+            if self.tracker is None:
+                obs = observe(frame, self.cfg, self.templates)
+            else:
+                frame, obs = self.tracker.read(frame, stamp)
             self.last_observation = obs
             self.state.publish(stamp, obs.pattern, frame)

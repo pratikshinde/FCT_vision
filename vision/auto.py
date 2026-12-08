@@ -10,6 +10,7 @@ The stages of a variant always come in the order of sequence.json. Rules:
 * a stage FAILS when a new steady pattern, close to it but not equal, holds for ``fault_hold``;
 * reaching a later stage fails every earlier steady stage that was never detected;
 * water flow is judged from the blinking chase;
+* a skipped stage listed in ``pass_if_lit_later`` passes if its LEDs are lit at the later stage;
 * a later exact match can turn a FAIL into a PASS (the operator corrected something).
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from .stages import (
     chase_order,
     compare_stage,
     flow_verdict,
+    lit_includes,
     stage_expected,
     stage_names,
     steady_pattern,
@@ -68,6 +70,7 @@ class AutoTester:
         self.chase = chase_order(seq)
         self.ignored = set(seq.get("ignore_in_stage_checks", []))
         self.skip = set(self.chase) | self.ignored
+        self.late_pass = set(seq.get("pass_if_lit_later", []))
         self.expected = {
             s: {k: v for k, v in stage_expected(seq, s).items() if k not in self.ignored}
             for s in self.order
@@ -75,6 +78,7 @@ class AutoTester:
         self.steady_stages = [s for s in self.order if s != FLOW]
         self.serial = ""
         self.last_run: dict[str, Any] | None = None
+        self.runs = 0  # counts runs begun, so a caller can tell a new one from the last
         self.reset()
 
     # ---- state ----
@@ -184,6 +188,7 @@ class AutoTester:
 
     def _begin(self) -> None:
         self.phase, self.started, self.results, self.last_run = "testing", _now(), {}, None
+        self.runs += 1
         self._judged, self._chase_since, self.chase_seconds = None, None, 0.0
 
     def _judge_match(self, matches: list[str]) -> None:
@@ -210,7 +215,14 @@ class AutoTester:
 
     def _fail_skipped(self, stage: str) -> None:
         for earlier in self.steady_stages[: self.steady_stages.index(stage)]:
-            if earlier not in self.results:
+            if earlier in self.results:
+                continue
+            if earlier in self.late_pass and lit_includes(self.seen or {}, self.expected[earlier]):
+                self.results[earlier] = {
+                    "ok": True, "problems": [], "note": f"lit only together with {stage}",
+                    "seen": self.seen, "image": None, "utc": _now(),
+                }
+            else:
                 self.results[earlier] = {
                     "ok": False, "problems": ["this stage was never detected"],
                     "seen": None, "image": None, "utc": _now(),
